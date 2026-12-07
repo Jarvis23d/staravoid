@@ -82,7 +82,7 @@
 
 <script>
 const STAGE_SECONDS = 5; // 몇 초마다 단계가 오르는지
-const SHIELD_MIN = 6, SHIELD_MAX = 16, SHIELD_LIFE = 8, SHIELD_CAP = 3; // 쉴드 아이템: 6~16초 사이 무작위로 계속 나와서 8초 동안 남음, 쉴드는 3개까지 쌓임
+const SHIELD_MIN = 6, SHIELD_MAX = 16, SHIELD_LIFE = 8, SHIELD_CAP = 2; // 쉴드 아이템: 6~16초 사이 무작위로 계속 나와서 8초 동안 남음, 쉴드는 2개까지 쌓임
 const nextShield = () => SHIELD_MIN + Math.random() * (SHIELD_MAX - SHIELD_MIN);
 // 화면 크기 맞춤: 넓은 화면엔 별을 더 많이 내보내서 휴대폰과 PC의 별 밀도(같은 넓이에 있는 별 수)를 같게 함
 // 기준은 휴대폰 세로 화면(400x800). 위에서 오는 별은 화면 너비에, 옆에서 오는 별은 화면 높이에 비례
