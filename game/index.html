@@ -30,7 +30,7 @@
 <div id="hud"><span id="time">0.0초</span></div>
 <div id="start" class="screen">
   <h1>별틈</h1>
-  <p>쏟아지는 별 조각을 최대한 오래 피하세요.<br>방향키 / WASD, 또는 화면 아무 데나 누르고 끌기.<br>5초마다 끝없이 더 빨라지고 많아집니다.</p>
+  <p>쏟아지는 별 조각을 최대한 오래 피하세요.<br>방향키 / WASD, 또는 화면 아무 데나 누르고 끌기.<br>5초마다 끝없이 더 빨라지고 많아집니다.<br>가끔 나오는 쉴드를 먹으면 별을 한 번 막아줘요.</p>
   <button id="startBtn">시작하기</button>
   <button class="rankBtn alt">랭킹보기</button>
   <small class="copy">© 2026 Jarvis23d. All rights reserved.</small>
@@ -56,6 +56,7 @@
 
 <script>
 const STAGE_SECONDS = 5; // 몇 초마다 단계가 오르는지
+const SHIELD_EVERY = 12, SHIELD_LIFE = 8; // 쉴드 아이템: 쉴드가 없을 때 12초마다 나와서 8초 동안 남아 있음
 // 경과 시간(초) → 단계(1부터 끝없이)와 그 단계의 장애물 속도/생성 간격
 function difficulty(t) {
   const stage = Math.floor(t / STAGE_SECONDS) + 1;
@@ -135,8 +136,8 @@ const game = { state: 'ready', elapsed: 0, spawnTimer: 0, player: null, rocks: [
 const $ = id => document.getElementById(id);
 
 function start() {
-  Object.assign(game, { state: 'play', elapsed: 0, spawnTimer: 0, rocks: [], pull: { x: 0, y: 0 },
-    player: { x: W / 2, y: H * 0.8, r: 14, speed: 320 } });
+  Object.assign(game, { state: 'play', elapsed: 0, spawnTimer: 0, rocks: [], pull: { x: 0, y: 0 }, item: null, itemTimer: SHIELD_EVERY,
+    player: { x: W / 2, y: H * 0.8, r: 14, speed: 320, shield: false, inv: 0 } });
   for (const id of ['start', 'over', 'rank']) $(id).classList.add('hidden');
   game.last = performance.now();
   loadShared(); // 판이 끝날 때 순위를 최신 랭킹으로 계산하려고 미리 받아둠
@@ -238,13 +239,26 @@ function update(dt) {
   if (cx !== p.x) pl.x = 0; if (cy !== p.y) pl.y = 0; // 벽에 막힌 만큼은 버려서 반대로 끌 때 바로 반응
   p.x = cx; p.y = cy;
 
+  // 쉴드 아이템: 쉴드가 없을 때만 타이머가 돌고, 먹으면 쉴드가 생김
+  if (!p.shield && !game.item && (game.itemTimer -= dt) <= 0) {
+    game.item = { x: 40 + Math.random() * (W - 80), y: H * 0.3 + Math.random() * H * 0.6, r: 12, life: SHIELD_LIFE };
+    game.itemTimer = SHIELD_EVERY;
+  }
+  const it = game.item;
+  if (it && Math.hypot(it.x - p.x, it.y - p.y) < it.r + p.r) { p.shield = true; game.item = null; }
+  else if (it && (it.life -= dt) <= 0) game.item = null;
+  if (p.inv > 0) p.inv -= dt;
+
   game.spawnTimer -= dt;
   while (game.spawnTimer <= 0) { spawn(d); game.spawnTimer += d.interval; }
 
   const born = [];
   for (const o of game.rocks) {
     o.x += o.vx * dt; o.y += o.vy * dt;
-    if (Math.hypot(o.x - p.x, o.y - p.y) < o.r + p.r * 0.8) return end(); // 판정은 살짝 너그럽게
+    if (p.inv <= 0 && Math.hypot(o.x - p.x, o.y - p.y) < o.r + p.r * 0.8) { // 판정은 살짝 너그럽게
+      if (!p.shield) return end();
+      p.shield = false; p.inv = 1; o.dead = true; continue; // 쉴드가 막아주고, 1초 동안 무적이라 옆 별에 바로 또 맞지 않음
+    }
     if (o.back && (o.back -= dt) <= 0) { o.vx = -o.vx; o.vy = -o.vy; o.back = 0; o.turned = true; } // 온 방향으로 되돌아감
     if (o.split && (o.split -= dt) <= 0) { // 진행 방향 기준 왼쪽·가운데·오른쪽 3갈래로 퍼짐
       o.dead = true;
@@ -267,10 +281,19 @@ function draw() {
     for (let i = 0; i < 5; i++) { const a = i * 2.513 + o.r; ctx.lineTo(o.x + Math.cos(a) * o.r, o.y + Math.sin(a) * o.r); }
     ctx.fill();
   }
+  const it = game.item, pulse = Math.sin(performance.now() / 150);
+  if (it && game.state === 'play') { // 쉴드 아이템: 반짝이는 흰 고리, 사라지기 2초 전부터 깜빡임
+    ctx.globalAlpha = it.life < 2 && pulse < 0 ? 0.3 : 1;
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.shadowColor = '#fff'; ctx.shadowBlur = 15;
+    ctx.beginPath(); ctx.arc(it.x, it.y, it.r + pulse * 2, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fill(); ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+  }
   const p = game.player;
   if (p) {
+    ctx.globalAlpha = p.inv > 0 && pulse < 0 ? 0.35 : 1; // 쉴드가 깨진 뒤 무적 동안 깜빡임
     ctx.shadowColor = '#7cf3c4'; ctx.shadowBlur = 20; ctx.fillStyle = '#7cf3c4';
-    ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+    if (p.shield) { ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(p.x, p.y, p.r + 9 + pulse, 0, Math.PI * 2); ctx.stroke(); }
   }
   $('time').textContent = fmtTime(game.elapsed);}
 
