@@ -76,7 +76,7 @@
   <h1>랭킹</h1>
   <p id="rankScope"></p>
   <ol id="rankList"></ol>
-  <p id="rankEmpty">아직 기록이 없어요.</p>
+  <p id="rankEmpty">이번 주 기록이 아직 없어요. 첫 번째 주인공이 되어 보세요!</p>
   <button id="rankBack" class="alt">처음으로</button>
 </div>
 
@@ -259,7 +259,7 @@ async function end() {
 }
 async function showRankFresh() { showRank(); await loadShared(); if (!$('rank').classList.contains('hidden')) showRank(); } // 바로 보여주고, 최신 랭킹 받으면 다시 그림
 function showRank() {
-  $('rankScope').textContent = sharedRank ? '아이디별 최고 기록이에요.' : '랭킹 서버에 연결할 수 없어요.';
+  $('rankScope').textContent = sharedRank ? '이번 주 아이디별 최고 기록이에요. 매주 월요일 0시에 새로 시작해요.' : '랭킹 서버에 연결할 수 없어요.';
   const list = sharedRank || [];
   $('rankList').replaceChildren(...list.map((e, i) => {
     const li = document.createElement('li'), b = document.createElement('b'), name = document.createElement('span'), t = document.createElement('em');
