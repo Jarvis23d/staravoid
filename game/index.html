@@ -137,7 +137,7 @@ const $ = id => document.getElementById(id);
 
 function start() {
   Object.assign(game, { state: 'play', elapsed: 0, spawnTimer: 0, rocks: [], pull: { x: 0, y: 0 }, item: null, itemTimer: SHIELD_EVERY,
-    player: { x: W / 2, y: H * 0.8, r: 14, speed: 320, shield: false, inv: 0 } });
+    player: { x: W / 2, y: H * 0.8, r: 11, speed: 320, shield: false, inv: 0 } });
   for (const id of ['start', 'over', 'rank']) $(id).classList.add('hidden');
   game.last = performance.now();
   loadShared(); // 판이 끝날 때 순위를 최신 랭킹으로 계산하려고 미리 받아둠
