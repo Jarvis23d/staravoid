@@ -23,7 +23,10 @@
   button.alt { background: transparent; color: #7cf3c4; box-shadow: inset 0 0 0 2px #7cf3c4; }
   #rankList { list-style: none; margin: 0; padding: 0; width: min(340px, 90vw); font-size: 18px; }
   #rankList li { display: flex; gap: 12px; padding: 8px 4px; border-bottom: 1px solid rgba(232,236,255,.15); }
-  #rankList li b { width: 2.2em; text-align: right; color: #7cf3c4; }
+  #rankList li b { width: 3.6em; text-align: right; color: #7cf3c4; white-space: nowrap; }
+  #rankList li.p1 { background: rgba(255, 213, 74, .12); } #rankList li.p1 b, #rankList li.p1 span { color: #ffd54a; }   /* 금 */
+  #rankList li.p2 { background: rgba(207, 216, 227, .10); } #rankList li.p2 b, #rankList li.p2 span { color: #d7dee8; } /* 은 */
+  #rankList li.p3 { background: rgba(224, 155, 98, .10); } #rankList li.p3 b, #rankList li.p3 span { color: #e8a36a; }  /* 동 */
   #rankList li span { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #rankList li em { font-style: normal; font-variant-numeric: tabular-nums; }
   #loginForm { display: flex; flex-direction: column; align-items: center; gap: 10px; }
@@ -77,7 +80,7 @@
   <button class="rankBtn alt">랭킹보기</button>
 </div>
 <div id="rank" class="screen hidden">
-  <div id="hallOfFame" class="hidden">👑 역대 최고 <b id="hofName"></b> <em id="hofTime"></em></div>
+  <div id="hallOfFame" class="hidden" title="끝난 주마다 매긴 주간 순위 횟수">👑 역대 최고 <b id="hofName"></b> <em id="hofTime"></em></div>
   <h1>랭킹</h1>
   <p id="rankScope"></p>
   <ol id="rankList"></ol>
@@ -246,10 +249,11 @@ async function loadShared() {
     const rows = await r.json();
     if (Array.isArray(rows)) sharedRank = rows.filter(validScore).map(e => ({ name: e.name.slice(0, 10), t: e.t }));
   } catch {} // 오프라인 등: 마지막으로 받은 랭킹 유지
-  try { // 역대 1위 (주간 초기화와 상관없음)
-    const r = await fetch(`${SB}/top_score?select=name,t`, { headers: { apikey: SB_KEY }, signal: AbortSignal.timeout?.(8000) });
-    const top = r.ok ? (await r.json())[0] : null;
-    if (validScore(top)) allTimeTop = { name: top.name.slice(0, 10), t: top.t };
+  try { // 역대 최고: 끝난 주들에서 주간 1위를 가장 많이 한 아이디와 1·2·3위 횟수
+    const r = await fetch(`${SB}/hall_of_fame?select=name,gold,silver,bronze`, { headers: { apikey: SB_KEY }, signal: AbortSignal.timeout?.(8000) });
+    const h = r.ok ? (await r.json())[0] : null;
+    const n = v => Number.isInteger(v) && v >= 0;
+    allTimeTop = h && typeof h.name === 'string' && n(h.gold) && n(h.silver) && n(h.bronze) ? { ...h, name: h.name.slice(0, 10) } : null;
   } catch {}
 }
 let allTimeTop = null;
@@ -273,10 +277,11 @@ function showRank() {
   $('rankScope').textContent = sharedRank ? '이번 주 아이디별 최고 기록이에요. 매주 월요일 0시에 새로 시작해요.' : '랭킹 서버에 연결할 수 없어요.';
   const list = sharedRank || [];
   $('hallOfFame').classList.toggle('hidden', !allTimeTop);
-  if (allTimeTop) { $('hofName').textContent = allTimeTop.name; $('hofTime').textContent = fmtTime(allTimeTop.t); }
+  if (allTimeTop) { $('hofName').textContent = allTimeTop.name; $('hofTime').textContent = `🥇${allTimeTop.gold}회 🥈${allTimeTop.silver}회 🥉${allTimeTop.bronze}회`; }
   $('rankList').replaceChildren(...list.map((e, i) => {
     const li = document.createElement('li'), b = document.createElement('b'), name = document.createElement('span'), t = document.createElement('em');
-    b.textContent = i + 1 + '위'; name.textContent = e.name; t.textContent = fmtTime(e.t); // textContent: 이름에 태그를 넣어도 글자로만 보임
+    if (i < 3) li.className = 'p' + (i + 1); // 1·2·3위는 금·은·동
+    b.textContent = (['🥇 ', '🥈 ', '🥉 '][i] || '') + (i + 1) + '위'; name.textContent = e.name; t.textContent = fmtTime(e.t); // textContent: 이름에 태그를 넣어도 글자로만 보임
     li.append(b, name, t); return li;
   }));
   $('rankEmpty').classList.toggle('hidden', list.length > 0);
