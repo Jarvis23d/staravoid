@@ -77,6 +77,10 @@
 <script>
 const STAGE_SECONDS = 5; // 몇 초마다 단계가 오르는지
 const SHIELD_EVERY = 12, SHIELD_LIFE = 8; // 쉴드 아이템: 쉴드가 없을 때 12초마다 나와서 8초 동안 남아 있음
+// 화면 크기 맞춤: 넓은 화면엔 별을 더 많이 내보내서 휴대폰과 PC의 별 밀도(같은 넓이에 있는 별 수)를 같게 함
+// 기준은 휴대폰 세로 화면(400x800). 위에서 오는 별은 화면 너비에, 옆에서 오는 별은 화면 높이에 비례
+const REF_W = 400, REF_H = 800;
+const crowd = (w, h, side) => (1 - side) * w / REF_W + side * h / REF_H;
 // 경과 시간(초) → 단계(1부터 끝없이)와 그 단계의 장애물 속도/생성 간격
 function difficulty(t) {
   const stage = Math.floor(t / STAGE_SECONDS) + 1;
@@ -110,6 +114,7 @@ const ID_RULE = /^[a-z0-9가-힣]{2,10}$/; // 한글·영어(소문자로 바꿔
   assert(difficulty(S).stage === 2 && difficulty(6 * S).stage === 7 && difficulty(30 * S).stage === 31, '일정 시간마다 끝없이 단계 상승');
   assert(difficulty(4 * S - 0.01).splitChance === 0 && difficulty(4 * S).splitChance > 0, '5단계부터 갈라지는 별');
   assert(difficulty(9 * S - 0.01).backChance === 0 && difficulty(9 * S).backChance > 0, '10단계부터 되돌아가는 별');
+  assert(crowd(400, 800, 0) === 1 && crowd(400, 800, 0.6) === 1 && crowd(1600, 800, 0) === 4 && crowd(1600, 800, 1) === 1 && crowd(200, 400, 0.5) === 0.5, '화면 크기에 맞춘 별 개수');
   for (let s = 1; s < 30; s++) {
     const a = difficulty((s - 1) * S), b = difficulty(s * S);
     assert(b.speed > a.speed && b.interval < a.interval && b.interval > 0, s + '→' + (s + 1) + '단계 난이도 상승');
@@ -306,7 +311,7 @@ function update(dt) {
   if (p.inv > 0) p.inv -= dt;
 
   game.spawnTimer -= dt;
-  while (game.spawnTimer <= 0) { spawn(d); game.spawnTimer += d.interval; }
+  while (game.spawnTimer <= 0) { spawn(d); game.spawnTimer += d.interval / crowd(W, H, d.sideChance); }
 
   const born = [];
   for (const o of game.rocks) {
