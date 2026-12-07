@@ -8,7 +8,7 @@
   html, body { margin: 0; height: 100%; background: #0b1020; color: #e8ecff; font-family: system-ui, sans-serif; overflow: hidden; touch-action: none; }
   canvas { display: block; width: 100vw; height: 100vh; }
   #hud { position: fixed; top: 10px; left: 0; right: 0; display: flex; justify-content: space-between; padding: 0 16px; font-size: 20px; font-weight: 700; pointer-events: none; }
-  .screen { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: rgba(11,16,32,.82); text-align: center; padding: 20px; }
+  .screen { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: rgba(11,16,32,.45); text-align: center; padding: 20px; text-shadow: 0 1px 6px #0b1020; } /* 뒤의 별 배경이 보이게 옅게, 글자는 그림자로 또렷하게 */
   .screen h1 { margin: 0; font-size: 40px; }
   .screen p { margin: 0; opacity: .85; line-height: 1.5; }
   .copy { position: absolute; bottom: 14px; opacity: .5; font-size: 12px; }
@@ -332,11 +332,44 @@ function update(dt) {
   game.rocks = game.rocks.concat(born).filter(o => !o.dead && o.y < H + 50 && o.y > -60 && o.x > -50 && o.x < W + 50); // 위로 되돌아간 별도 화면 밖에서 지움
 }
 
+// 시작·결과·랭킹 화면 뒤 배경: 반짝이는 별과 가끔 지나가는 별똥별 (게임 중엔 안 그림)
+const STAR_TINTS = ['#ffffff', '#ffffff', '#ffffff', '#7cf3c4', '#ffb35c', '#ff5c9a', '#5cc8ff']; // 게임 속 별 색과 같은 색
+const bgStars = Array.from({ length: 150 }, () => ({ x: Math.random(), y: Math.random(), r: 0.5 + Math.random() ** 3 * 3.5,
+  ph: Math.random() * 6.283, sp: 0.8 + Math.random() * 2, c: STAR_TINTS[Math.floor(Math.random() * STAR_TINTS.length)] }));
+let shoot = null;
+function sparkle(x, y, r) { // 큰 별은 네 갈래 반짝이 모양
+  ctx.beginPath();
+  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, k = i % 2 ? r * 0.3 : r * 2.2; ctx.lineTo(x + Math.cos(a) * k, y + Math.sin(a) * k); }
+  ctx.fill();
+}
+function drawStarfield(now) {
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  for (const s of bgStars) {
+    ctx.globalAlpha = reduce ? 0.8 : 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(now / 1000 * s.sp + s.ph));
+    ctx.fillStyle = s.c;
+    if (s.r > 2.2) sparkle(s.x * W, s.y * H, s.r);
+    else { ctx.beginPath(); ctx.arc(s.x * W, s.y * H, s.r, 0, 6.283); ctx.fill(); }
+  }
+  ctx.globalAlpha = 1;
+  if (reduce) return;
+  if (!shoot && Math.random() < 0.006) shoot = { x: W * (0.2 + Math.random() * 0.8), y: H * Math.random() * 0.4, t0: now }; // 몇 초에 한 번 별똥별
+  if (shoot) {
+    const p = (now - shoot.t0) / 900, x = shoot.x - p * 420, y = shoot.y + p * 260; // 오른쪽 위에서 왼쪽 아래로
+    if (p > 1) shoot = null;
+    else {
+      const g = ctx.createLinearGradient(x, y, x + 140, y - 87);
+      g.addColorStop(0, `rgba(255,255,255,${1 - p})`); g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.strokeStyle = g; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 140, y - 87); ctx.stroke();
+    }
+  }
+}
+
 function draw() {
   const d = difficulty(game.elapsed);
   const sky = Math.min(6, d.stage); // 끝없이 밝아지면 별이 안 보여서 6단계 색에서 멈춤
   ctx.fillStyle = `hsl(${230 - sky * 12}, 45%, ${9 + sky}%)`; // 단계가 오를수록 하늘색이 달라짐
   ctx.fillRect(0, 0, W, H);
+  if (game.state !== 'play') drawStarfield(performance.now());
   for (const o of game.rocks) {
     ctx.fillStyle = o.split ? '#ff5c9a' : o.back || o.turned ? '#5cc8ff' : '#ffb35c'; ctx.beginPath(); // 갈라질 별은 분홍, 되돌아가는 별은 하늘색
     for (let i = 0; i < 5; i++) { const a = i * 2.513 + o.r; ctx.lineTo(o.x + Math.cos(a) * o.r, o.y + Math.sin(a) * o.r); }
