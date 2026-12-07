@@ -92,6 +92,14 @@
 const STAGE_SECONDS = 5; // 몇 초마다 단계가 오르는지
 const SHIELD_MIN = 6, SHIELD_MAX = 16, SHIELD_LIFE = 8, SHIELD_CAP = 2; // 쉴드 아이템: 6~16초 사이 무작위로 계속 나와서 8초 동안 남음, 쉴드는 2개까지 쌓임
 const TURN_TIME = 0.5; // 되돌아가는 별이 멈췄다가 반대로 가는 데 걸리는 시간(초)
+// 따라오는 별(20단계부터): 처음 2.5초만 1초에 1.2라디안(약 70도)까지 플레이어 쪽으로 휘고, 그 뒤엔 곧게 감 → 옆으로 비키면 피할 수 있음
+const HOME_TIME = 2.5, HOME_TURN = 1.2;
+function steer(o, tx, ty, dt) { // 속력은 그대로 두고 방향만 목표 쪽으로 조금 돌림
+  const want = Math.atan2(ty - o.y, tx - o.x), cur = Math.atan2(o.vy, o.vx);
+  const diff = Math.atan2(Math.sin(want - cur), Math.cos(want - cur)); // -π~π 로 맞춤
+  const a = cur + Math.max(-HOME_TURN * dt, Math.min(HOME_TURN * dt, diff)), sp = Math.hypot(o.vx, o.vy);
+  o.vx = Math.cos(a) * sp; o.vy = Math.sin(a) * sp;
+}
 const nextShield = () => SHIELD_MIN + Math.random() * (SHIELD_MAX - SHIELD_MIN);
 // 화면 크기 맞춤: 넓은 화면엔 별을 더 많이 내보내서 휴대폰과 PC의 별 밀도(같은 넓이에 있는 별 수)를 같게 함
 // 기준은 휴대폰 세로 화면(400x800). 위에서 오는 별은 화면 너비에, 옆에서 오는 별은 화면 높이에 비례
@@ -108,6 +116,7 @@ function difficulty(t) {
     sideChance: Math.min(0.6, stage >= 3 ? 0.15 * (stage - 2) : 0), // 3단계부터 옆에서도 날아옴, 위에서 떨어지는 별이 남도록 60%에서 멈춤
     splitChance: stage >= 5 ? 0.2 : 0,       // 5단계부터 가끔 3개로 갈라지는 별
     backChance: stage >= 10 ? 0.2 : 0,       // 10단계부터 가다가 되돌아가는 별
+    homeChance: stage >= 20 ? 0.12 : 0,      // 20단계부터 플레이어를 따라오는 검은 별
   };
 }
 
@@ -136,6 +145,9 @@ const isBadId = id => { const s = id.replace(/[0-9]/g, ''); return BAD_WORDS.som
   assert(difficulty(S).stage === 2 && difficulty(6 * S).stage === 7 && difficulty(30 * S).stage === 31, '일정 시간마다 끝없이 단계 상승');
   assert(difficulty(4 * S - 0.01).splitChance === 0 && difficulty(4 * S).splitChance > 0, '5단계부터 갈라지는 별');
   assert(difficulty(9 * S - 0.01).backChance === 0 && difficulty(9 * S).backChance > 0, '10단계부터 되돌아가는 별');
+  assert(difficulty(19 * S - 0.01).homeChance === 0 && difficulty(19 * S).homeChance > 0, '20단계부터 따라오는 별');
+  const h = { x: 0, y: 0, vx: 100, vy: 0 }; steer(h, 0, 100, 0.1); // 오른쪽으로 가다가 아래(90도) 쪽 목표를 봄
+  assert(Math.abs(Math.atan2(h.vy, h.vx) - HOME_TURN * 0.1) < 1e-9 && Math.abs(Math.hypot(h.vx, h.vy) - 100) < 1e-9, '따라오는 별은 조금씩만 돌고 속력은 그대로');
   assert(crowd(400, 800, 0) === 1 && crowd(400, 800, 0.6) === 1 && crowd(1600, 800, 0) === 4 && crowd(1600, 800, 1) === 1 && crowd(200, 400, 0.5) === 0.5, '화면 크기에 맞춘 별 개수');
   for (let s = 1; s < 30; s++) {
     const a = difficulty((s - 1) * S), b = difficulty(s * S);
@@ -305,8 +317,9 @@ $('rankBack').onclick = () => { $('rank').classList.add('hidden'); $('start').cl
 function spawn(d) {
   const r = 10 + Math.random() * 14, v = d.speed * (0.8 + Math.random() * 0.4);
   // split/back: 나온 뒤 몇 초 뒤에 갈라질지/되돌아갈지 (0이면 안 함). 화면 안쪽 20~60% 지점쯤이 되게 계산
-  // 한 별은 둘 중 하나만: 되돌아가는 별이 아니면 갈라지는 별인지 봄
-  const roll = Math.random(), back = roll < d.backChance, splits = !back && roll < d.backChance + d.splitChance;
+  // 한 별은 하나만: 되돌아가는 별 → 따라오는 별 → 갈라지는 별 순으로 정함
+  const roll = Math.random(), back = roll < d.backChance, home = !back && roll < d.backChance + d.homeChance,
+    splits = !back && !home && roll < d.backChance + d.homeChance + d.splitChance;
   const at = 0.2 + Math.random() * 0.4;
   let o;
   if (Math.random() < d.sideChance) {
@@ -316,7 +329,8 @@ function spawn(d) {
     o = { x: Math.random() * W, y: -r, vx: (Math.random() - 0.5) * 60, vy: v, r, after: (H * at + r) / v };
   }
   o.split = splits ? o.after : 0; o.back = back ? o.after : 0;
-  o.rot = Math.random() * 6.283; o.spin = (Math.random() - 0.5) * 4; // 별마다 다른 방향·속도로 빙글빙글
+  if (home) { o.home = HOME_TIME; o.homing = true; o.vx *= 0.85; o.vy *= 0.85; } // 따라오는 별은 조금 느리게
+  o.rot =Math.random() * 6.283; o.spin = (Math.random() - 0.5) * 4; // 별마다 다른 방향·속도로 빙글빙글
   game.rocks.push(o);
 }
 
@@ -360,6 +374,7 @@ function update(dt) {
       p.shield--; p.inv = 1; o.dead = true; continue; // 쉴드 하나가 막아주고, 1초 동안 무적이라 옆 별에 바로 또 맞지 않음
     }
     o.rot += o.spin * dt;
+    if (o.home > 0) { o.home -= dt; steer(o, p.x, p.y, dt); } // 정해진 시간 동안만 플레이어 쪽으로 휨
     if (o.back && (o.back -= dt) <= 0) { o.back = 0; o.turned = true; o.turn = { t: 0, vx: o.vx, vy: o.vy }; } // 온 방향으로 되돌아가기 시작
     if (o.turn && o.turn.t < TURN_TIME) { // 확 뒤집지 않고 천천히 멈췄다가 반대로 빨라짐
       o.turn.t = Math.min(TURN_TIME, o.turn.t + dt);
@@ -415,12 +430,13 @@ function draw() {
   ctx.fillRect(0, 0, W, H);
   if (game.state !== 'play') drawStarfield(performance.now());
   for (const o of game.rocks) {
-    const col = o.split ? '#ff5c9a' : o.back || o.turned ? '#5cc8ff' : '#ffb35c'; // 갈라질 별은 분홍, 되돌아가는 별은 하늘색
-    ctx.globalAlpha = 0.18; ctx.strokeStyle = col; ctx.lineWidth = o.r * 0.45; ctx.lineCap = 'round'; // 지나온 쪽으로 옅은 꼬리
+    const col = o.homing ? '#000' : o.split ? '#ff5c9a' : o.back || o.turned ? '#5cc8ff' : '#ffb35c'; // 따라오는 별은 검정, 갈라질 별은 분홍, 되돌아가는 별은 하늘색
+    ctx.globalAlpha = 0.18; ctx.strokeStyle = o.homing ? '#ff4d4d' : col; // 검은 꼬리는 안 보여서 빨간 꼬리 ctx.lineWidth = o.r * 0.45; ctx.lineCap = 'round'; // 지나온 쪽으로 옅은 꼬리
     ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.lineTo(o.x - o.vx * 0.06, o.y - o.vy * 0.06); ctx.stroke(); ctx.globalAlpha = 1;
     ctx.fillStyle = col; ctx.beginPath();
     for (let i = 0; i < 5; i++) { const a = i * 2.513 + o.rot; ctx.lineTo(o.x + Math.cos(a) * o.r, o.y + Math.sin(a) * o.r); }
     ctx.fill();
+    if (o.homing) { ctx.closePath(); ctx.strokeStyle = '#ff4d4d'; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.stroke(); } // 어두운 하늘에서도 보이게 빨간 테두리
   }
   const it = game.item, pulse = Math.sin(performance.now() / 150);
   if (it && game.state === 'play') { // 쉴드 아이템: 반짝이는 방패 모양, 사라지기 2초 전부터 깜빡임
