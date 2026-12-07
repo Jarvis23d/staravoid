@@ -82,7 +82,8 @@
 
 <script>
 const STAGE_SECONDS = 5; // 몇 초마다 단계가 오르는지
-const SHIELD_EVERY = 12, SHIELD_LIFE = 8; // 쉴드 아이템: 쉴드가 없을 때 12초마다 나와서 8초 동안 남아 있음
+const SHIELD_MIN = 6, SHIELD_MAX = 16, SHIELD_LIFE = 8, SHIELD_CAP = 3; // 쉴드 아이템: 6~16초 사이 무작위로 계속 나와서 8초 동안 남음, 쉴드는 3개까지 쌓임
+const nextShield = () => SHIELD_MIN + Math.random() * (SHIELD_MAX - SHIELD_MIN);
 // 화면 크기 맞춤: 넓은 화면엔 별을 더 많이 내보내서 휴대폰과 PC의 별 밀도(같은 넓이에 있는 별 수)를 같게 함
 // 기준은 휴대폰 세로 화면(400x800). 위에서 오는 별은 화면 너비에, 옆에서 오는 별은 화면 높이에 비례
 const REF_W = 400, REF_H = 800;
@@ -155,8 +156,8 @@ const $ = id => document.getElementById(id);
 
 function start() {
   if (!me) { for (const id of ['over', 'rank']) $(id).classList.add('hidden'); return $('start').classList.remove('hidden'); } // 로그인해야 시작
-  Object.assign(game, { state: 'play', elapsed: 0, spawnTimer: 0, rocks: [], pull: { x: 0, y: 0 }, item: null, itemTimer: SHIELD_EVERY,
-    player: { x: W / 2, y: H * 0.8, r: 9, speed: 320, shield: false, inv: 0 } });
+  Object.assign(game, { state: 'play', elapsed: 0, spawnTimer: 0, rocks: [], pull: { x: 0, y: 0 }, item: null, itemTimer: nextShield(),
+    player: { x: W / 2, y: H * 0.8, r: 9, speed: 320, shield: 0, inv: 0 } });
   for (const id of ['start', 'over', 'rank']) $(id).classList.add('hidden');
   game.last = performance.now();
 }
@@ -307,12 +308,12 @@ function update(dt) {
   p.x = cx; p.y = cy;
 
   // 쉴드 아이템: 쉴드가 없을 때만 타이머가 돌고, 먹으면 쉴드가 생김
-  if (!p.shield && !game.item && (game.itemTimer -= dt) <= 0) {
+  if (!game.item && (game.itemTimer -= dt) <= 0) {
     game.item = { x: 40 + Math.random() * (W - 80), y: H * 0.3 + Math.random() * H * 0.6, r: 12, life: SHIELD_LIFE };
-    game.itemTimer = SHIELD_EVERY;
+    game.itemTimer = nextShield();
   }
   const it = game.item;
-  if (it && Math.hypot(it.x - p.x, it.y - p.y) < it.r + p.r) { p.shield = true; game.item = null; }
+  if (it && Math.hypot(it.x - p.x, it.y - p.y) < it.r + p.r) { p.shield = Math.min(SHIELD_CAP, p.shield + 1); game.item = null; }
   else if (it && (it.life -= dt) <= 0) game.item = null;
   if (p.inv > 0) p.inv -= dt;
 
@@ -324,7 +325,7 @@ function update(dt) {
     o.x += o.vx * dt; o.y += o.vy * dt;
     if (p.inv <= 0 && Math.hypot(o.x - p.x, o.y - p.y) < o.r + p.r * 0.8) { // 판정은 살짝 너그럽게
       if (!p.shield) return end();
-      p.shield = false; p.inv = 1; o.dead = true; continue; // 쉴드가 막아주고, 1초 동안 무적이라 옆 별에 바로 또 맞지 않음
+      p.shield--; p.inv = 1; o.dead = true; continue; // 쉴드 하나가 막아주고, 1초 동안 무적이라 옆 별에 바로 또 맞지 않음
     }
     if (o.back && (o.back -= dt) <= 0) { o.vx = -o.vx; o.vy = -o.vy; o.back = 0; o.turned = true; } // 온 방향으로 되돌아감
     if (o.split && (o.split -= dt) <= 0) { // 진행 방향 기준 왼쪽·가운데·오른쪽 3갈래로 퍼짐
@@ -399,7 +400,8 @@ function draw() {
     ctx.globalAlpha = p.inv > 0 && pulse < 0 ? 0.35 : 1; // 쉴드가 깨진 뒤 무적 동안 깜빡임
     ctx.shadowColor = '#7cf3c4'; ctx.shadowBlur = 20; ctx.fillStyle = '#7cf3c4';
     ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0; ctx.globalAlpha = 1;
-    if (p.shield) { ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(p.x, p.y, p.r + 9 + pulse, 0, Math.PI * 2); ctx.stroke(); }
+    ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 3;
+    for (let i = 0; i < p.shield; i++) { ctx.beginPath(); ctx.arc(p.x, p.y, p.r + 9 + i * 6 + pulse, 0, Math.PI * 2); ctx.stroke(); } // 쉴드 개수만큼 고리
   }
   $('time').textContent = fmtTime(game.elapsed);}
 
