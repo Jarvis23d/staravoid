@@ -10,12 +10,11 @@
   #hud { position: fixed; top: 10px; left: 0; right: 0; display: flex; justify-content: space-between; padding: 0 16px; font-size: 20px; font-weight: 700; pointer-events: none; }
   .screen { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: rgba(11,16,32,.45); text-align: center; padding: 20px; text-shadow: 0 1px 6px #0b1020; } /* 뒤의 별 배경이 보이게 옅게, 글자는 그림자로 또렷하게 */
   .screen h1 { margin: 0; font-size: 40px; }
-  /* 시작 화면 제목 뒤 큰 노란 별 */
-  #start h1 { position: relative; z-index: 0; margin: 44px 0 50px; color: #2a1a00; text-shadow: none; }
-  #start h1::before { content: ''; position: absolute; z-index: -1; left: 50%; top: 54%; width: 170px; height: 170px; transform: translate(-50%, -50%);
-    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3CradialGradient id='g' cx='50%25' cy='45%25' r='60%25'%3E%3Cstop offset='0' stop-color='%23fff6b0'/%3E%3Cstop offset='.6' stop-color='%23ffd54a'/%3E%3Cstop offset='1' stop-color='%23ffb020'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpolygon points='50,3 62,36 97,37 69,58 79,93 50,72 21,93 31,58 3,37 38,36' fill='url(%23g)' stroke='%23fff3a0' stroke-width='1.5' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
-    filter: drop-shadow(0 0 18px rgba(255, 213, 74, .55)); animation: twinkle 3.5s ease-in-out infinite; }
-  @keyframes twinkle { 50% { transform: translate(-50%, -50%) scale(1.05); filter: drop-shadow(0 0 28px rgba(255, 213, 74, .8)); } }
+  /* 시작 화면 제목 뒤 은은한 노란 별빛 */
+  #start h1 { position: relative; z-index: 0; margin: 18px 0 14px; font-size: 48px; color: #fff; text-shadow: 0 0 12px rgba(255, 213, 74, .7), 0 0 30px rgba(255, 190, 60, .4); }
+  #start h1::before { content: ''; position: absolute; z-index: -1; left: 50%; top: 50%; width: 260px; height: 160px; transform: translate(-50%, -50%);
+    background: radial-gradient(closest-side, rgba(255, 213, 74, .38), rgba(255, 190, 60, .12) 55%, transparent); animation: twinkle 4s ease-in-out infinite; }
+  @keyframes twinkle { 50% { transform: translate(-50%, -50%) scale(1.08); opacity: .75; } }
   @media (prefers-reduced-motion: reduce) { #start h1::before { animation: none; } }
   .screen p { margin: 0; opacity: .85; line-height: 1.5; }
   .copy { position: absolute; bottom: 14px; opacity: .5; font-size: 12px; }
