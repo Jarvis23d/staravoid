@@ -61,7 +61,7 @@ function difficulty(t) {
   const stage = Math.floor(t / STAGE_SECONDS) + 1;
   return {
     stage,
-    speed: 145 + (stage - 1) * 50,          // px/초
+    speed: 130 + (stage - 1) * 45,          // px/초
     // 6단계까지는 기존 값, 그 뒤로는 단계마다 10%씩 줄어 0에 닿지 않음
     interval: stage <= 6 ? 0.75 - (stage - 1) * 0.11 : 0.2 * 0.9 ** (stage - 6),
     sideChance: Math.min(0.6, stage >= 3 ? 0.15 * (stage - 2) : 0), // 3단계부터 옆에서도 날아옴, 위에서 떨어지는 별이 남도록 60%에서 멈춤
