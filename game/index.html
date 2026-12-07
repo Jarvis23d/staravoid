@@ -145,7 +145,7 @@ const $ = id => document.getElementById(id);
 function start() {
   if (!me) { for (const id of ['over', 'rank']) $(id).classList.add('hidden'); return $('start').classList.remove('hidden'); } // 로그인해야 시작
   Object.assign(game, { state: 'play', elapsed: 0, spawnTimer: 0, rocks: [], pull: { x: 0, y: 0 }, item: null, itemTimer: SHIELD_EVERY,
-    player: { x: W / 2, y: H * 0.8, r: 10, speed: 320, shield: false, inv: 0 } });
+    player: { x: W / 2, y: H * 0.8, r: 9, speed: 320, shield: false, inv: 0 } });
   for (const id of ['start', 'over', 'rank']) $(id).classList.add('hidden');
   game.last = performance.now();
 }
