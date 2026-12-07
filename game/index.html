@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>별똥비</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b1020; color: #e8ecff; font-family: system-ui, sans-serif; overflow: hidden; touch-action: none; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  #hud { position: fixed; top: 10px; left: 0; right: 0; display: flex; justify-content: space-between; padding: 0 16px; font-size: 20px; font-weight: 700; pointer-events: none; }
+  .screen { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: rgba(11,16,32,.82); text-align: center; padding: 20px; }
+  .screen h1 { margin: 0; font-size: 40px; }
+  .screen p { margin: 0; opacity: .85; line-height: 1.5; }
+  button { font-size: 20px; padding: 12px 28px; border: 0; border-radius: 999px; background: #7cf3c4; color: #0b1020; font-weight: 800; cursor: pointer; }
+  .hidden { display: none; }
+  button.alt { background: transparent; color: #7cf3c4; box-shadow: inset 0 0 0 2px #7cf3c4; }
+  #rankList { list-style: none; margin: 0; padding: 0; width: min(340px, 90vw); font-size: 18px; }
+  #rankList li { display: flex; gap: 12px; padding: 8px 4px; border-bottom: 1px solid rgba(232,236,255,.15); }
+  #rankList li b { width: 2.2em; text-align: right; color: #7cf3c4; }
+  #rankList li span { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #rankList li em { font-style: normal; font-variant-numeric: tabular-nums; }
+  #nameForm { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  #nameForm.hidden { display: none; }
+  #nameInput { font-size: 20px; padding: 10px 14px; border-radius: 12px; border: 2px solid #7cf3c4; background: #0b1020; color: #e8ecff; width: 200px; text-align: center; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><span id="time">0.0초</span></div>
+<div id="start" class="screen">
+  <h1>별똥비</h1>
+  <p>쏟아지는 별 조각을 최대한 오래 피하세요.<br>방향키 / WASD, 또는 화면 아무 데나 누르고 끌기.<br>5초마다 끝없이 더 빨라지고 많아집니다.</p>
+  <button id="startBtn">시작하기</button>
+  <button class="rankBtn alt">랭킹 보기</button>
+</div>
+<div id="over" class="screen hidden">
+  <h1>실패!</h1>
+  <p id="overMsg"></p>
+  <form id="nameForm" class="hidden">
+    <p id="nameMsg"></p>
+    <input id="nameInput" maxlength="10" placeholder="이름 (10자까지)" autocomplete="off">
+    <button>등록</button>
+  </form>
+  <button class="restart">다시 시작</button>
+  <button class="rankBtn alt">랭킹 보기</button>
+</div>
+<div id="rank" class="screen hidden">
+  <h1>랭킹</h1>
+  <ol id="rankList"></ol>
+  <p id="rankEmpty">아직 기록이 없어요.</p>
+  <button id="rankBack" class="alt">처음으로</button>
+</div>
+
+<script>
+const STAGE_SECONDS = 5; // 몇 초마다 단계가 오르는지
+// 경과 시간(초) → 단계(1부터 끝없이)와 그 단계의 장애물 속도/생성 간격
+function difficulty(t) {
+  const stage = Math.floor(t / STAGE_SECONDS) + 1;
+  return {
+    stage,
+    speed: 160 + (stage - 1) * 55,          // px/초
+    // 6단계까지는 기존 값, 그 뒤로는 단계마다 10%씩 줄어 0에 닿지 않음
+    interval: stage <= 6 ? 0.75 - (stage - 1) * 0.11 : 0.2 * 0.9 ** (stage - 6),
+    sideChance: Math.min(0.6, stage >= 3 ? 0.15 * (stage - 2) : 0), // 3단계부터 옆에서도 날아옴, 위에서 떨어지는 별이 남도록 60%에서 멈춤
+    splitChance: stage >= 10 ? 0.2 : 0,      // 10단계부터 가끔 3개로 갈라지는 별
+  };
+}
+
+// 버틴 시간 표시: 60초 미만은 "12.3초", 넘으면 "1분 5.2초"
+function fmtTime(t) {
+  const tenths = Math.floor(t * 10), m = Math.floor(tenths / 600), s = (tenths % 600 / 10).toFixed(1); // 0.1초 단위로 잘라서 "1분 60.0초" 같은 반올림 방지
+  return m ? `${m}분 ${s}초` : `${s}초`;
+}
+
+// 랭킹: 오래 버틴 순 1~10위, 이 기기 브라우저에 저장
+const RANK_KEY = 'byeolttongbi-rank', RANK_SIZE = 10;
+function addScore(list, name, t) { return [...list, { name, t }].sort((a, b) => b.t - a.t).slice(0, RANK_SIZE); } // 같은 기록이면 먼저 세운 사람이 위
+function rankOf(list, t) { const i = list.filter(e => e.t >= t).length; return i < RANK_SIZE ? i + 1 : 0; } // 0이면 순위 밖
+function loadRank() {
+  try {
+    const r = JSON.parse(localStorage.getItem(RANK_KEY));
+    return Array.isArray(r) ? r.filter(e => e && typeof e.name === 'string' && Number.isFinite(e.t)).slice(0, RANK_SIZE) : [];
+  } catch { return []; } // 저장소를 못 쓰거나 깨진 값이면 빈 랭킹
+}
+function saveRank(list) { try { localStorage.setItem(RANK_KEY, JSON.stringify(list)); } catch {} } // 저장 못 해도 이번 접속 동안은 유지
+
+// 자체 검사: 단계 경계와 난이도가 단계마다 실제로 오르는지
+(function selfTest() {
+  const assert = (ok, msg) => { if (!ok) throw new Error('자체 검사 실패: ' + msg); };
+  let r = [];
+  for (let i = 1; i <= 12; i++) r = addScore(r, 'p' + i, i);
+  assert(r.length === 10 && r[0].name === 'p12' && r[9].name === 'p3', '랭킹은 오래 버틴 순 10명까지');
+  assert(rankOf(r, 100) === 1 && rankOf(r, 3.5) === 10 && rankOf(r, 3) === 0 && rankOf([], 0.1) === 1, '랭킹 순위 계산');
+  assert(addScore([{ name: 'a', t: 5 }], 'b', 5)[1].name === 'b', '같은 기록은 먼저 세운 사람이 위');
+  assert(fmtTime(0) === '0.0초' && fmtTime(59.99) === '59.9초' && fmtTime(60) === '1분 0.0초' && fmtTime(119.99) === '1분 59.9초' && fmtTime(125.3) === '2분 5.3초', '시간 표시');
+  const S = STAGE_SECONDS;
+  assert(difficulty(0).stage === 1 && difficulty(S - 0.01).stage === 1, '첫 구간은 1단계');
+  assert(difficulty(S).stage === 2 && difficulty(6 * S).stage === 7 && difficulty(30 * S).stage === 31, '일정 시간마다 끝없이 단계 상승');
+  assert(difficulty(9 * S - 0.01).splitChance === 0 && difficulty(9 * S).splitChance > 0, '10단계부터 갈라지는 별');
+  for (let s = 1; s < 30; s++) {
+    const a = difficulty((s - 1) * S), b = difficulty(s * S);
+    assert(b.speed > a.speed && b.interval < a.interval && b.interval > 0, s + '→' + (s + 1) + '단계 난이도 상승');
+  }
+  console.log('자체 검사 통과');
+})();
+
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+let W, H;
+function resize() { W = cv.width = innerWidth; H = cv.height = innerHeight; }
+addEventListener('resize', resize); resize();
+
+const keys = {};
+// 이름 입력 중엔 게임 조작 안 함
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; keys[e.key.toLowerCase()] = true; if (e.key.startsWith('Arrow')) e.preventDefault(); });
+addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+const DRAG_MAX_SPEED = 900; // px/초, 끌어서 움직일 때 최고 속도 (방향키는 320)
+const DRAG_SMOOTH = 30;     // 클수록 손가락을 바짝 따라가고, 작을수록 부드럽지만 늦게 따라감
+// 화면 아무 데나 누르고 끌면, 손가락이 움직인 거리·방향 그대로 캐릭터가 움직임
+let drag = null;
+cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); drag = { x: e.clientX, y: e.clientY }; });
+cv.addEventListener('pointermove', e => {
+  if (!drag) return;
+  if (game.state === 'play') { game.pull.x += e.clientX - drag.x; game.pull.y += e.clientY - drag.y; } // 끈 만큼 쌓아두고 update에서 최고 속도로 따라감
+  drag = { x: e.clientX, y: e.clientY };
+});
+// 손을 떼면 아직 못 따라간 이동은 버리고 그 자리에서 멈춤 (미끄러지지 않게)
+for (const ev of ['pointerup', 'pointercancel']) cv.addEventListener(ev, () => { drag = null; if (game.pull) game.pull.x = game.pull.y = 0; });
+
+const game = { state: 'ready', elapsed: 0, spawnTimer: 0, player: null, rocks: [], last: 0 };
+const $ = id => document.getElementById(id);
+
+function start() {
+  Object.assign(game, { state: 'play', elapsed: 0, spawnTimer: 0, rocks: [], pull: { x: 0, y: 0 },
+    player: { x: W / 2, y: H * 0.8, r: 14, speed: 320 } });
+  for (const id of ['start', 'over', 'rank']) $(id).classList.add('hidden');
+  game.last = performance.now();
+}
+let ranking = loadRank();
+function end() {
+  game.state = 'over';
+  $('overMsg').textContent = `${fmtTime(game.elapsed)} 버텼어요.`;
+  const place = rankOf(ranking, game.elapsed);
+  $('nameForm').classList.toggle('hidden', !place);
+  if (place) { $('nameMsg').textContent = `🏆 랭킹 ${place}위! 이름을 남기세요.`; $('nameInput').value = ''; }
+  $('over').classList.remove('hidden');
+}
+$('nameForm').onsubmit = e => {
+  e.preventDefault();
+  ranking = addScore(ranking, $('nameInput').value.trim() || '이름없음', game.elapsed);
+  saveRank(ranking);
+  $('nameForm').classList.add('hidden'); // 한 판에 한 번만 등록
+  showRank();
+};
+function showRank() {
+  $('rankList').replaceChildren(...ranking.map((e, i) => {
+    const li = document.createElement('li'), b = document.createElement('b'), name = document.createElement('span'), t = document.createElement('em');
+    b.textContent = i + 1 + '위'; name.textContent = e.name; t.textContent = fmtTime(e.t); // textContent: 이름에 태그를 넣어도 글자로만 보임
+    li.append(b, name, t); return li;
+  }));
+  $('rankEmpty').classList.toggle('hidden', ranking.length > 0);
+  for (const id of ['start', 'over']) $(id).classList.add('hidden');
+  $('rank').classList.remove('hidden');
+}
+$('startBtn').onclick = start;
+document.querySelectorAll('.restart').forEach(b => b.onclick = start);
+document.querySelectorAll('.rankBtn').forEach(b => b.onclick = showRank);
+$('rankBack').onclick = () => { $('rank').classList.add('hidden'); $('start').classList.remove('hidden'); };
+
+function spawn(d) {
+  const r = 10 + Math.random() * 14, v = d.speed * (0.8 + Math.random() * 0.4);
+  if (Math.random() < d.sideChance) {
+    const fromLeft = Math.random() < 0.5;
+    game.rocks.push({ x: fromLeft ? -r : W + r, y: Math.random() * H * 0.9, vx: fromLeft ? v : -v, vy: v * 0.15, r });
+  } else {
+    const split = Math.random() < d.splitChance ? H * (0.2 + Math.random() * 0.4) : 0; // 갈라질 높이
+    game.rocks.push({ x: Math.random() * W, y: -r, vx: (Math.random() - 0.5) * 60, vy: v, r, split });
+  }
+}
+
+function update(dt) {
+  game.elapsed += dt;
+  const d = difficulty(game.elapsed), p = game.player;
+
+  const dx = (keys.arrowright || keys.d ? 1 : 0) - (keys.arrowleft || keys.a ? 1 : 0);
+  const dy = (keys.arrowdown || keys.s ? 1 : 0) - (keys.arrowup || keys.w ? 1 : 0);
+  const len = Math.hypot(dx, dy);
+  if (len > 0) { p.x += dx / len * p.speed * dt; p.y += dy / len * p.speed * dt; }
+  // 끌기: 손가락 경로를 그대로 따라가되, 남은 거리의 일부씩 가서 입력이 고르지 않아도 부드럽고,
+  // 최고 속도를 넘지 않음 (휙 그어서 별을 통과하는 것 방지)
+  const pl = game.pull, plen = Math.hypot(pl.x, pl.y);
+  if (plen > 0) {
+    const k = Math.min(plen * (1 - Math.exp(-DRAG_SMOOTH * dt)), DRAG_MAX_SPEED * dt) / plen;
+    p.x += pl.x * k; p.y += pl.y * k; pl.x -= pl.x * k; pl.y -= pl.y * k;
+  }
+  const cx = Math.max(p.r, Math.min(W - p.r, p.x)), cy = Math.max(p.r, Math.min(H - p.r, p.y));
+  if (cx !== p.x) pl.x = 0; if (cy !== p.y) pl.y = 0; // 벽에 막힌 만큼은 버려서 반대로 끌 때 바로 반응
+  p.x = cx; p.y = cy;
+
+  game.spawnTimer -= dt;
+  while (game.spawnTimer <= 0) { spawn(d); game.spawnTimer += d.interval; }
+
+  const born = [];
+  for (const o of game.rocks) {
+    o.x += o.vx * dt; o.y += o.vy * dt;
+    if (Math.hypot(o.x - p.x, o.y - p.y) < o.r + p.r * 0.8) return end(); // 판정은 살짝 너그럽게
+    if (o.split && o.y >= o.split) { // 진행 방향 기준 왼쪽·가운데·오른쪽 3갈래로 퍼짐
+      o.dead = true;
+      for (const a of [-0.5, 0, 0.5]) {
+        const c = Math.cos(a), s = Math.sin(a);
+        born.push({ x: o.x, y: o.y, vx: o.vx * c - o.vy * s, vy: o.vx * s + o.vy * c, r: o.r * 0.6 });
+      }
+    }
+  }
+  game.rocks = game.rocks.concat(born).filter(o => !o.dead && o.y < H + 50 && o.x > -50 && o.x < W + 50);
+}
+
+function draw() {
+  const d = difficulty(game.elapsed);
+  const sky = Math.min(6, d.stage); // 끝없이 밝아지면 별이 안 보여서 6단계 색에서 멈춤
+  ctx.fillStyle = `hsl(${230 - sky * 12}, 45%, ${9 + sky}%)`; // 단계가 오를수록 하늘색이 달라짐
+  ctx.fillRect(0, 0, W, H);
+  for (const o of game.rocks) {
+    ctx.fillStyle = o.split ? '#ff5c9a' : '#ffb35c'; ctx.beginPath(); // 갈라질 별은 분홍색
+    for (let i = 0; i < 5; i++) { const a = i * 2.513 + o.r; ctx.lineTo(o.x + Math.cos(a) * o.r, o.y + Math.sin(a) * o.r); }
+    ctx.fill();
+  }
+  const p = game.player;
+  if (p) {
+    ctx.shadowColor = '#7cf3c4'; ctx.shadowBlur = 20; ctx.fillStyle = '#7cf3c4';
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
+  }
+  $('time').textContent = fmtTime(game.elapsed);}
+
+function loop(now) {
+  const dt = Math.min(0.05, (now - game.last) / 1000); game.last = now;
+  if (game.state === 'play') update(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
