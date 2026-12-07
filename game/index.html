@@ -23,6 +23,7 @@
   #loginForm { display: flex; flex-direction: column; align-items: center; gap: 10px; }
   #loginForm.hidden { display: none; }
   #loginMsg:empty { display: none; }
+  #loginMsg.err { color: #ff8a8a; font-weight: 700; }
   .row { display: flex; gap: 10px; justify-content: center; }
   #loginForm:not(.signup) .su, #loginForm.signup .li { display: none; } /* 로그인일 땐 가입 안내 숨김, 가입일 땐 로그인 버튼 숨김 */
   .guide { font-size: 14px; line-height: 1.5; padding: 10px 14px; border-radius: 12px; background: rgba(124,243,196,.12); max-width: 300px; }
@@ -44,7 +45,9 @@
     <small id="idHint" class="hint su">한글·영어·숫자 2~10자</small>
     <input id="pwInput" class="field" type="password" maxlength="72" placeholder="비밀번호" autocomplete="current-password" aria-describedby="pwHint">
     <small id="pwHint" class="hint su">4자 이상</small>
-    <p id="loginMsg"></p>
+    <input id="pw2Input" class="field su" type="password" maxlength="72" placeholder="비밀번호 확인" autocomplete="new-password" aria-describedby="pw2Hint">
+    <small id="pw2Hint" class="hint su">비밀번호를 한 번 더 넣어 주세요</small>
+    <p id="loginMsg" role="alert"></p>
     <div class="row li"><button type="button" id="signupBtn" class="alt">가입하기</button><button>로그인</button></div>
     <div class="row su"><button type="button" id="cancelBtn" class="alt">취소</button><button>가입 완료</button></div>
   </form>
@@ -172,29 +175,37 @@ function showLogin() {
 }
 async function auth(fn) {
   const id = $('idInput').value.trim().normalize('NFC').toLowerCase(), pw = $('pwInput').value, msg = $('loginMsg');
-  if (!ID_RULE.test(id)) return msg.textContent = '아이디는 한글·영어·숫자로 2~10자예요. (띄어쓰기·특수문자 안 됨)';
-  if (pw.length < 4) return msg.textContent = '비밀번호는 4자 이상이에요.';
-  msg.textContent = '확인하는 중…';
+  const say = (text, err = true) => { msg.textContent = text; msg.classList.toggle('err', err); }; // 오류는 빨간 글씨
+  if (!ID_RULE.test(id)) return say('아이디는 한글·영어·숫자로 2~10자예요. (띄어쓰기·특수문자 안 됨)');
+  if (pw.length < 4) return say('비밀번호는 4자 이상이에요.');
+  if (fn === 'signup' && pw !== $('pw2Input').value) return say('비밀번호가 서로 달라요. 다시 확인해 주세요.');
+  say('확인하는 중…', false);
   const r = await rpc(fn, { p_id: id, p_pw: pw });
-  if (r.data) { msg.textContent = ''; $('pwInput').value = ''; $('pwInput').oninput(); $('loginForm').classList.remove('signup'); return setMe({ id, token: r.data }); }
-  msg.textContent = r.error === '23505' ? '이미 있는 아이디예요. 다른 아이디를 써 주세요.'
+  if (r.data) { $('pwInput').value = ''; signupMode(false); return setMe({ id, token: r.data }); }
+  say(r.error === '23505' ? '이미 있는 아이디예요. 다른 아이디를 써 주세요.'
     : r.error === 'net' ? '서버에 연결할 수 없어요. 인터넷을 확인해 주세요.'
-    : fn === 'login' ? '아이디 또는 비밀번호가 틀렸어요.' : '가입하지 못했어요. 잠시 뒤 다시 해 주세요.';
+    : fn === 'login' ? '아이디 또는 비밀번호가 틀렸어요.' : '가입하지 못했어요. 잠시 뒤 다시 해 주세요.');
 }
 // 입력하는 동안 글자 수와 규칙에 맞는지 바로 보여줌
 $('idInput').oninput = () => {
   const v = $('idInput').value.trim().normalize('NFC').toLowerCase(), h = $('idHint');
   h.textContent = v ? `${[...v].length}/10자 · ${ID_RULE.test(v) ? '쓸 수 있어요' : '한글·영어·숫자 2~10자 (띄어쓰기·특수문자 안 됨)'}` : '한글·영어·숫자 2~10자';
-  h.className = 'hint' + (v ? ID_RULE.test(v) ? ' ok' : ' bad' : '');
+  h.classList.toggle('ok', !!v && ID_RULE.test(v)); h.classList.toggle('bad', !!v && !ID_RULE.test(v)); // className을 통째로 바꾸면 su(가입 화면 전용)가 지워짐
 };
 $('pwInput').oninput = () => {
   const n = $('pwInput').value.length, h = $('pwHint');
   h.textContent = n ? `${n}자 · ${n >= 4 ? '좋아요' : '4자 이상 넣어 주세요'}` : '4자 이상';
-  h.className = 'hint' + (n ? n >= 4 ? ' ok' : ' bad' : '');
+  h.classList.toggle('ok', n >= 4); h.classList.toggle('bad', n > 0 && n < 4);
+  $('pw2Input').oninput();
+};
+$('pw2Input').oninput = () => {
+  const v = $('pw2Input').value, same = v === $('pwInput').value, h = $('pw2Hint');
+  h.textContent = !v ? '비밀번호를 한 번 더 넣어 주세요' : same ? '비밀번호가 같아요' : '비밀번호가 달라요';
+  h.classList.toggle('ok', !!v && same); h.classList.toggle('bad', !!v && !same);
 };
 $('loginForm').onsubmit = e => { e.preventDefault(); auth($('loginForm').classList.contains('signup') ? 'signup' : 'login'); }; // 엔터도 지금 화면(로그인/가입)대로
 function signupMode(on) {
-  $('loginForm').classList.toggle('signup', on); $('loginMsg').textContent = '';
+  $('loginForm').classList.toggle('signup', on); $('loginMsg').textContent = ''; $('pw2Input').value = '';
   $('pwInput').autocomplete = on ? 'new-password' : 'current-password';
   $('idInput').oninput(); $('pwInput').oninput(); $('idInput').focus();
 }
