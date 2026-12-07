@@ -119,11 +119,17 @@ function fmtTime(t) {
 
 const RANK_SIZE = 10; // 랭킹은 아이디별 최고 기록 1~10위
 const ID_RULE = /^[a-z0-9가-힣]{2,10}$/; // 한글·영어(소문자로 바꿔 저장)·숫자 2~10자, 서버(players 테이블)와 같은 규칙
+// 비속어·욕설: supabase/bad-words.sql 과 같은 목록 (실제로 막는 건 서버, 여기선 입력할 때 바로 알려주기용)
+const BAD_WORDS = ['시발','씨발','씨바','시바','씨빨','시빨','쉬발','슈발','씹','병신','븅신','빙신','좆','존나','졸라','좃','개새','새끼','쌔끼','색기',
+  '미친','미쳤','지랄','염병','엠창','느금','니미','니애미','애미','애비','에미','섹스','보지','자지','걸레','창녀','후장','딸딸이','닥쳐',
+  'fuck','fuk','shit','bitch','sex','dick','pussy','asshole','cunt','nigger','nigga','porn','ssibal','sibal','tlqkf','qudtls','tlbal','byungsin'];
+const isBadId = id => { const s = id.replace(/[0-9]/g, ''); return BAD_WORDS.some(w => s.includes(w)); }; // 숫자 끼워 넣기(시1발)도 잡음
 
 // 자체 검사: 단계 경계와 난이도가 단계마다 실제로 오르는지
 (function selfTest() {
   const assert = (ok, msg) => { if (!ok) throw new Error('자체 검사 실패: ' + msg); };
   assert(ID_RULE.test('ab') && ID_RULE.test('별틈') && ID_RULE.test('star09') && ID_RULE.test('똘이2') && !ID_RULE.test('a') && !ID_RULE.test('Abc') && !ID_RULE.test('a_b') && !ID_RULE.test('ㄱㄴ') && !ID_RULE.test('a b') && !ID_RULE.test('a'.repeat(11)), '아이디 규칙');
+  assert(isBadId('씨발') && isBadId('시1발') && isBadId('abcfuck') && isBadId('개새끼99') && !isBadId('별별') && !isBadId('star09') && !isBadId('똘이2'), '비속어 아이디 막기');
   assert(fmtTime(0) === '0.0초' && fmtTime(59.99) === '59.9초' && fmtTime(60) === '1분 0.0초' && fmtTime(119.99) === '1분 59.9초' && fmtTime(125.3) === '2분 5.3초', '시간 표시');
   const S = STAGE_SECONDS;
   assert(difficulty(0).stage === 1 && difficulty(S - 0.01).stage === 1, '첫 구간은 1단계');
@@ -202,19 +208,22 @@ async function auth(fn) {
   const say = (text, err = true) => { msg.textContent = text; msg.classList.toggle('err', err); }; // 오류는 빨간 글씨
   if (!ID_RULE.test(id)) return say('아이디는 한글·영어·숫자로 2~10자예요. (띄어쓰기·특수문자 안 됨)');
   if (pw.length < 4) return say('비밀번호는 4자 이상이에요.');
+  if (fn === 'signup' && isBadId(id)) return say('비속어나 욕설이 들어간 아이디는 쓸 수 없어요.');
   if (fn === 'signup' && pw !== $('pw2Input').value) return say('비밀번호가 서로 달라요. 다시 확인해 주세요.');
   say('확인하는 중…', false);
   const r = await rpc(fn, { p_id: id, p_pw: pw });
   if (r.data) { $('pwInput').value = ''; signupMode(false); return setMe({ id, token: r.data }); }
   say(r.error === '23505' ? '중복된 아이디예요. 다른 아이디를 써 주세요.'
+    : r.error === '23514' ? '비속어나 욕설이 들어간 아이디는 쓸 수 없어요.'
     : r.error === 'net' ? '서버에 연결할 수 없어요. 인터넷을 확인해 주세요.'
     : fn === 'login' ? '아이디 또는 비밀번호가 틀렸어요.' : '가입하지 못했어요. 잠시 뒤 다시 해 주세요.');
 }
 // 입력하는 동안 글자 수와 규칙에 맞는지 바로 보여줌
 $('idInput').oninput = () => {
   const v = $('idInput').value.trim().normalize('NFC').toLowerCase(), h = $('idHint');
-  h.textContent = v ? `${[...v].length}/10자 · ${ID_RULE.test(v) ? '쓸 수 있어요' : '한글·영어·숫자 2~10자 (띄어쓰기·특수문자 안 됨)'}` : '한글·영어·숫자 2~10자';
-  h.classList.toggle('ok', !!v && ID_RULE.test(v)); h.classList.toggle('bad', !!v && !ID_RULE.test(v)); // className을 통째로 바꾸면 su(가입 화면 전용)가 지워짐
+  const ok = ID_RULE.test(v) && !isBadId(v);
+  h.textContent = v ? `${[...v].length}/10자 · ${ok ? '쓸 수 있어요' : ID_RULE.test(v) ? '비속어나 욕설은 쓸 수 없어요' : '한글·영어·숫자 2~10자 (띄어쓰기·특수문자 안 됨)'}` : '한글·영어·숫자 2~10자';
+  h.classList.toggle('ok', !!v && ok); h.classList.toggle('bad', !!v && !ok); // className을 통째로 바꾸면 su(가입 화면 전용)가 지워짐
 };
 $('pwInput').oninput = () => {
   const n = $('pwInput').value.length, h = $('pwHint');
