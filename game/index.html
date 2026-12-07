@@ -33,7 +33,7 @@
   <h1>별틈</h1>
   <p>쏟아지는 별 조각을 최대한 오래 피하세요.<br>방향키 / WASD, 또는 화면 아무 데나 누르고 끌기.<br>5초마다 끝없이 더 빨라지고 많아집니다.<br>가끔 나오는 쉴드를 먹으면 별을 한 번 막아줘요.</p>
   <form id="loginForm">
-    <input id="idInput" class="field" maxlength="10" placeholder="아이디 (영어·숫자)" autocomplete="username" autocapitalize="off">
+    <input id="idInput" class="field" maxlength="10" placeholder="아이디 (한글·영어·숫자)" autocomplete="username" autocapitalize="off">
     <input id="pwInput" class="field" type="password" maxlength="72" placeholder="비밀번호" autocomplete="current-password">
     <p id="loginMsg"></p>
     <button>로그인</button>
@@ -86,12 +86,12 @@ function fmtTime(t) {
 }
 
 const RANK_SIZE = 10; // 랭킹은 아이디별 최고 기록 1~10위
-const ID_RULE = /^[a-z0-9_]{3,10}$/; // 서버(players 테이블)와 같은 규칙
+const ID_RULE = /^[a-z0-9가-힣]{2,10}$/; // 한글·영어(소문자로 바꿔 저장)·숫자 2~10자, 서버(players 테이블)와 같은 규칙
 
 // 자체 검사: 단계 경계와 난이도가 단계마다 실제로 오르는지
 (function selfTest() {
   const assert = (ok, msg) => { if (!ok) throw new Error('자체 검사 실패: ' + msg); };
-  assert(ID_RULE.test('abc') && ID_RULE.test('star_09') && !ID_RULE.test('ab') && !ID_RULE.test('Abc') && !ID_RULE.test('한글아이디') && !ID_RULE.test('a'.repeat(11)), '아이디 규칙');
+  assert(ID_RULE.test('ab') && ID_RULE.test('별틈') && ID_RULE.test('star09') && ID_RULE.test('똘이2') && !ID_RULE.test('a') && !ID_RULE.test('Abc') && !ID_RULE.test('a_b') && !ID_RULE.test('ㄱㄴ') && !ID_RULE.test('a b') && !ID_RULE.test('a'.repeat(11)), '아이디 규칙');
   assert(fmtTime(0) === '0.0초' && fmtTime(59.99) === '59.9초' && fmtTime(60) === '1분 0.0초' && fmtTime(119.99) === '1분 59.9초' && fmtTime(125.3) === '2분 5.3초', '시간 표시');
   const S = STAGE_SECONDS;
   assert(difficulty(0).stage === 1 && difficulty(S - 0.01).stage === 1, '첫 구간은 1단계');
@@ -162,8 +162,8 @@ function showLogin() {
   if (me) $('who').textContent = `${me.id}님, 준비됐나요?`;
 }
 async function auth(fn) {
-  const id = $('idInput').value.trim().toLowerCase(), pw = $('pwInput').value, msg = $('loginMsg');
-  if (!ID_RULE.test(id)) return msg.textContent = '아이디는 영어 소문자·숫자·_ 로 3~10자예요.';
+  const id = $('idInput').value.trim().normalize('NFC').toLowerCase(), pw = $('pwInput').value, msg = $('loginMsg');
+  if (!ID_RULE.test(id)) return msg.textContent = '아이디는 한글·영어·숫자로 2~10자예요. (띄어쓰기·특수문자 안 됨)';
   if (pw.length < 4) return msg.textContent = '비밀번호는 4자 이상이에요.';
   msg.textContent = '확인하는 중…';
   const r = await rpc(fn, { p_id: id, p_pw: pw });
