@@ -23,6 +23,9 @@
   #loginForm { display: flex; flex-direction: column; align-items: center; gap: 10px; }
   #loginForm.hidden { display: none; }
   #loginMsg:empty { display: none; }
+  .hint { margin-top: -6px; font-size: 13px; opacity: .7; }
+  .hint.ok { color: #7cf3c4; opacity: 1; }
+  .hint.bad { color: #ff8a8a; opacity: 1; }
   .field { font-size: 20px; padding: 10px 14px; border-radius: 12px; border: 2px solid #7cf3c4; background: #0b1020; color: #e8ecff; width: 200px; text-align: center; }
 </style>
 </head>
@@ -33,8 +36,10 @@
   <h1>별틈</h1>
   <p>쏟아지는 별 조각을 최대한 오래 피하세요.<br>방향키 / WASD, 또는 화면 아무 데나 누르고 끌기.<br>5초마다 끝없이 더 빨라지고 많아집니다.<br>가끔 나오는 쉴드를 먹으면 별을 한 번 막아줘요.</p>
   <form id="loginForm">
-    <input id="idInput" class="field" maxlength="10" placeholder="아이디 (한글·영어·숫자)" autocomplete="username" autocapitalize="off">
-    <input id="pwInput" class="field" type="password" maxlength="72" placeholder="비밀번호" autocomplete="current-password">
+    <input id="idInput" class="field" maxlength="10" placeholder="아이디" autocomplete="username" autocapitalize="off" aria-describedby="idHint">
+    <small id="idHint" class="hint">한글·영어·숫자 2~10자</small>
+    <input id="pwInput" class="field" type="password" maxlength="72" placeholder="비밀번호" autocomplete="current-password" aria-describedby="pwHint">
+    <small id="pwHint" class="hint">4자 이상</small>
     <p id="loginMsg"></p>
     <button>로그인</button>
     <button type="button" id="signupBtn" class="alt">가입하기</button>
@@ -167,12 +172,23 @@ async function auth(fn) {
   if (pw.length < 4) return msg.textContent = '비밀번호는 4자 이상이에요.';
   msg.textContent = '확인하는 중…';
   const r = await rpc(fn, { p_id: id, p_pw: pw });
-  if (r.data) { msg.textContent = ''; $('pwInput').value = ''; return setMe({ id, token: r.data }); }
+  if (r.data) { msg.textContent = ''; $('pwInput').value = ''; $('pwInput').oninput(); return setMe({ id, token: r.data }); }
   msg.textContent = r.error === '23505' ? '이미 있는 아이디예요. 다른 아이디를 써 주세요.'
     : r.error === 'net' ? '서버에 연결할 수 없어요. 인터넷을 확인해 주세요.'
     : fn === 'login' ? '아이디 또는 비밀번호가 틀렸어요.' : '가입하지 못했어요. 잠시 뒤 다시 해 주세요.';
 }
-$('loginForm').onsubmit = e => { e.preventDefault(); auth('login'); };
+// 입력하는 동안 글자 수와 규칙에 맞는지 바로 보여줌
+$('idInput').oninput = () => {
+  const v = $('idInput').value.trim().normalize('NFC').toLowerCase(), h = $('idHint');
+  h.textContent = v ? `${[...v].length}/10자 · ${ID_RULE.test(v) ? '쓸 수 있어요' : '한글·영어·숫자 2~10자 (띄어쓰기·특수문자 안 됨)'}` : '한글·영어·숫자 2~10자';
+  h.className = 'hint' + (v ? ID_RULE.test(v) ? ' ok' : ' bad' : '');
+};
+$('pwInput').oninput = () => {
+  const n = $('pwInput').value.length, h = $('pwHint');
+  h.textContent = n ? `${n}자 · ${n >= 4 ? '좋아요' : '4자 이상 넣어 주세요'}` : '4자 이상';
+  h.className = 'hint' + (n ? n >= 4 ? ' ok' : ' bad' : '');
+};
+$('loginForm').onsubmit =e => { e.preventDefault(); auth('login'); };
 $('signupBtn').onclick = () => auth('signup');
 $('logoutBtn').onclick = () => setMe(null);
 showLogin();
