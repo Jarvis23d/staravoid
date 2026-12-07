@@ -20,9 +20,10 @@
   #rankList li b { width: 2.2em; text-align: right; color: #7cf3c4; }
   #rankList li span { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #rankList li em { font-style: normal; font-variant-numeric: tabular-nums; }
-  #nameForm { display: flex; flex-direction: column; align-items: center; gap: 10px; }
-  #nameForm.hidden { display: none; }
-  #nameInput { font-size: 20px; padding: 10px 14px; border-radius: 12px; border: 2px solid #7cf3c4; background: #0b1020; color: #e8ecff; width: 200px; text-align: center; }
+  #loginForm { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  #loginForm.hidden { display: none; }
+  #loginMsg:empty { display: none; }
+  .field { font-size: 20px; padding: 10px 14px; border-radius: 12px; border: 2px solid #7cf3c4; background: #0b1020; color: #e8ecff; width: 200px; text-align: center; }
 </style>
 </head>
 <body>
@@ -31,18 +32,25 @@
 <div id="start" class="screen">
   <h1>별틈</h1>
   <p>쏟아지는 별 조각을 최대한 오래 피하세요.<br>방향키 / WASD, 또는 화면 아무 데나 누르고 끌기.<br>5초마다 끝없이 더 빨라지고 많아집니다.<br>가끔 나오는 쉴드를 먹으면 별을 한 번 막아줘요.</p>
-  <button id="startBtn">시작하기</button>
+  <form id="loginForm">
+    <input id="idInput" class="field" maxlength="10" placeholder="아이디 (영어·숫자)" autocomplete="username" autocapitalize="off">
+    <input id="pwInput" class="field" type="password" maxlength="72" placeholder="비밀번호" autocomplete="current-password">
+    <p id="loginMsg"></p>
+    <button>로그인</button>
+    <button type="button" id="signupBtn" class="alt">가입하기</button>
+  </form>
+  <div id="loggedIn" class="hidden">
+    <p id="who"></p>
+    <button id="startBtn">시작하기</button>
+  </div>
   <button class="rankBtn alt">랭킹보기</button>
+  <button id="logoutBtn" class="alt hidden">로그아웃</button>
   <small class="copy">© 2026 Jarvis23d. All rights reserved.</small>
 </div>
 <div id="over" class="screen hidden">
   <h1>실패!</h1>
   <p id="overMsg"></p>
-  <form id="nameForm" class="hidden">
-    <p id="nameMsg"></p>
-    <input id="nameInput" maxlength="10" placeholder="이름 (10자까지)" autocomplete="off">
-    <button>등록</button>
-  </form>
+  <p id="saveMsg"></p>
   <button class="restart">다시 시작</button>
   <button class="rankBtn alt">랭킹보기</button>
 </div>
@@ -77,26 +85,13 @@ function fmtTime(t) {
   return m ? `${m}분 ${s}초` : `${s}초`;
 }
 
-// 랭킹: 오래 버틴 순 1~10위, 이 기기 브라우저에 저장
-const RANK_KEY = 'byeolttongbi-rank', RANK_SIZE = 10;
-function addScore(list, name, t) { return [...list, { name, t }].sort((a, b) => b.t - a.t).slice(0, RANK_SIZE); } // 같은 기록이면 먼저 세운 사람이 위
-function rankOf(list, t) { const i = list.filter(e => e.t >= t).length; return i < RANK_SIZE ? i + 1 : 0; } // 0이면 순위 밖
-function loadRank() {
-  try {
-    const r = JSON.parse(localStorage.getItem(RANK_KEY));
-    return Array.isArray(r) ? r.filter(e => e && typeof e.name === 'string' && Number.isFinite(e.t)).slice(0, RANK_SIZE) : [];
-  } catch { return []; } // 저장소를 못 쓰거나 깨진 값이면 빈 랭킹
-}
-function saveRank(list) { try { localStorage.setItem(RANK_KEY, JSON.stringify(list)); } catch {} } // 저장 못 해도 이번 접속 동안은 유지
+const RANK_SIZE = 10; // 랭킹은 아이디별 최고 기록 1~10위
+const ID_RULE = /^[a-z0-9_]{3,10}$/; // 서버(players 테이블)와 같은 규칙
 
 // 자체 검사: 단계 경계와 난이도가 단계마다 실제로 오르는지
 (function selfTest() {
   const assert = (ok, msg) => { if (!ok) throw new Error('자체 검사 실패: ' + msg); };
-  let r = [];
-  for (let i = 1; i <= 12; i++) r = addScore(r, 'p' + i, i);
-  assert(r.length === 10 && r[0].name === 'p12' && r[9].name === 'p3', '랭킹은 오래 버틴 순 10명까지');
-  assert(rankOf(r, 100) === 1 && rankOf(r, 3.5) === 10 && rankOf(r, 3) === 0 && rankOf([], 0.1) === 1, '랭킹 순위 계산');
-  assert(addScore([{ name: 'a', t: 5 }], 'b', 5)[1].name === 'b', '같은 기록은 먼저 세운 사람이 위');
+  assert(ID_RULE.test('abc') && ID_RULE.test('star_09') && !ID_RULE.test('ab') && !ID_RULE.test('Abc') && !ID_RULE.test('한글아이디') && !ID_RULE.test('a'.repeat(11)), '아이디 규칙');
   assert(fmtTime(0) === '0.0초' && fmtTime(59.99) === '59.9초' && fmtTime(60) === '1분 0.0초' && fmtTime(119.99) === '1분 59.9초' && fmtTime(125.3) === '2분 5.3초', '시간 표시');
   const S = STAGE_SECONDS;
   assert(difficulty(0).stage === 1 && difficulty(S - 0.01).stage === 1, '첫 구간은 1단계');
@@ -136,59 +131,83 @@ const game = { state: 'ready', elapsed: 0, spawnTimer: 0, player: null, rocks: [
 const $ = id => document.getElementById(id);
 
 function start() {
+  if (!me) { for (const id of ['over', 'rank']) $(id).classList.add('hidden'); return $('start').classList.remove('hidden'); } // 로그인해야 시작
   Object.assign(game, { state: 'play', elapsed: 0, spawnTimer: 0, rocks: [], pull: { x: 0, y: 0 }, item: null, itemTimer: SHIELD_EVERY,
     player: { x: W / 2, y: H * 0.8, r: 10, speed: 320, shield: false, inv: 0 } });
   for (const id of ['start', 'over', 'rank']) $(id).classList.add('hidden');
   game.last = performance.now();
-  loadShared(); // 판이 끝날 때 순위를 최신 랭킹으로 계산하려고 미리 받아둠
 }
-let ranking = loadRank(); // 이 기기 랭킹
 
-// 통합 랭킹: Supabase scores 테이블. 누구나 읽기·추가만 가능(수정·삭제는 테이블 규칙으로 막힘), 로그인 없음
-// 아래 키는 공개용(publishable)이라 코드에 있어도 됨. 서버에 연결 못 하면 이 기기 랭킹을 씀
-const SB_URL = 'https://yzlxbesaailfzcffjsqk.supabase.co/rest/v1/scores', SB_KEY = 'sb_publishable_DcpO7zzC8Q8MR0okdRRZiQ_7SY4t1ln';
+// 서버: Supabase. 아래 키는 공개용(publishable)이라 코드에 있어도 됨
+// 가입·로그인·기록 저장은 supabase/accounts.sql 의 함수로만 하고, 비밀번호는 서버에서 bcrypt로 확인
+const SB = 'https://yzlxbesaailfzcffjsqk.supabase.co/rest/v1', SB_KEY = 'sb_publishable_DcpO7zzC8Q8MR0okdRRZiQ_7SY4t1ln';
+async function rpc(fn, body) { // 성공하면 결과, 실패하면 { error: 오류코드 } (연결 실패는 'net')
+  try {
+    const r = await fetch(`${SB}/rpc/${fn}`, { method: 'POST', signal: AbortSignal.timeout?.(8000),
+      headers: { apikey: SB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const data = await r.json().catch(() => null);
+    return r.ok ? { data } : { error: data?.code || String(r.status) };
+  } catch { return { error: 'net' }; }
+}
+
+// 로그인 상태: 아이디와 열쇠(token)만 이 기기에 저장, 비밀번호는 저장 안 함
+const LOGIN_KEY = 'byeolteum-login';
+let me = null;
+try { const v = JSON.parse(localStorage.getItem(LOGIN_KEY)); if (v && ID_RULE.test(v.id) && typeof v.token === 'string') me = v; } catch {}
+function setMe(v) { me = v; try { v ? localStorage.setItem(LOGIN_KEY, JSON.stringify(v)) : localStorage.removeItem(LOGIN_KEY); } catch {} showLogin(); }
+function showLogin() {
+  $('loginForm').classList.toggle('hidden', !!me);
+  $('loggedIn').classList.toggle('hidden', !me);
+  $('logoutBtn').classList.toggle('hidden', !me);
+  if (me) $('who').textContent = `${me.id}님, 준비됐나요?`;
+}
+async function auth(fn) {
+  const id = $('idInput').value.trim().toLowerCase(), pw = $('pwInput').value, msg = $('loginMsg');
+  if (!ID_RULE.test(id)) return msg.textContent = '아이디는 영어 소문자·숫자·_ 로 3~10자예요.';
+  if (pw.length < 4) return msg.textContent = '비밀번호는 4자 이상이에요.';
+  msg.textContent = '확인하는 중…';
+  const r = await rpc(fn, { p_id: id, p_pw: pw });
+  if (r.data) { msg.textContent = ''; $('pwInput').value = ''; return setMe({ id, token: r.data }); }
+  msg.textContent = r.error === '23505' ? '이미 있는 아이디예요. 다른 아이디를 써 주세요.'
+    : r.error === 'net' ? '서버에 연결할 수 없어요. 인터넷을 확인해 주세요.'
+    : fn === 'login' ? '아이디 또는 비밀번호가 틀렸어요.' : '가입하지 못했어요. 잠시 뒤 다시 해 주세요.';
+}
+$('loginForm').onsubmit = e => { e.preventDefault(); auth('login'); };
+$('signupBtn').onclick = () => auth('signup');
+$('logoutBtn').onclick = () => setMe(null);
+showLogin();
+
+// 랭킹: 아이디별 최고 기록 (best_scores 뷰)
 let sharedRank = null; // null = 아직 못 받음/연결 안 됨
-const validScore = e => e && typeof e.name === 'string' && Number.isFinite(e.t) && e.t >= 0 && e.t < 86400; // 다른 사람이 쓴 값은 믿지 않음
-const useShared = () => sharedRank !== null;
-const currentRank = () => useShared() ? sharedRank : ranking;
+const validScore = e => e && typeof e.name === 'string' && Number.isFinite(e.t) && e.t >= 0 && e.t < 86400; // 서버에서 온 값도 확인
 async function loadShared() {
   try {
-    const r = await fetch(`${SB_URL}?select=name,t&order=t.desc,created_at.asc&limit=${RANK_SIZE}`, // 같은 기록이면 먼저 세운 사람이 위
+    const r = await fetch(`${SB}/best_scores?select=name,t&order=t.desc,created_at.asc&limit=${RANK_SIZE}`, // 같은 기록이면 먼저 세운 사람이 위
       { headers: { apikey: SB_KEY }, signal: AbortSignal.timeout?.(8000) });
     if (!r.ok) return;
     const rows = await r.json();
     if (Array.isArray(rows)) sharedRank = rows.filter(validScore).map(e => ({ name: e.name.slice(0, 10), t: e.t }));
-  } catch {} // 오프라인 등: 마지막으로 받은 랭킹(또는 이 기기 랭킹) 유지
-}
-async function saveShared(name, t) {
-  try {
-    const r = await fetch(SB_URL, { method: 'POST', signal: AbortSignal.timeout?.(8000),
-      headers: { apikey: SB_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify({ name, t }) });
-    return r.ok;
-  } catch { return false; }
+  } catch {} // 오프라인 등: 마지막으로 받은 랭킹 유지
 }
 loadShared();
 
-function end() {
+async function end() {
   game.state = 'over';
-  $('overMsg').textContent = `${fmtTime(game.elapsed)} 버텼어요.`;
-  const place = rankOf(currentRank(), game.elapsed);
-  $('nameForm').classList.toggle('hidden', !place);
-  if (place) { $('nameMsg').textContent = `🏆 랭킹 ${place}위! 이름을 남기세요.`; $('nameInput').value = ''; }
+  const t = game.elapsed, msg = $('saveMsg');
+  $('overMsg').textContent = `${fmtTime(t)} 버텼어요.`;
+  msg.textContent = '기록 저장하는 중…';
   $('over').classList.remove('hidden');
+  const r = await rpc('submit_score', { p_token: me?.token, p_t: t });
+  if (r.error === '28000' || !me) { msg.textContent = '로그인이 풀려서 기록을 저장하지 못했어요. 다시 로그인해 주세요.'; return setMe(null); }
+  if (r.error) return msg.textContent = '서버에 연결할 수 없어 기록을 저장하지 못했어요.';
+  await loadShared();
+  const place = (sharedRank || []).findIndex(e => e.name === me.id) + 1;
+  msg.textContent = place ? `🏆 ${me.id}님은 지금 랭킹 ${place}위예요!` : '기록을 저장했어요.';
 }
-$('nameForm').onsubmit = async e => {
-  e.preventDefault();
-  const name = $('nameInput').value.trim().slice(0, 10) || '이름없음', t = game.elapsed;
-  $('nameForm').classList.add('hidden'); // 한 판에 한 번만 등록
-  if (useShared() && await saveShared(name, t)) await loadShared();
-  else { ranking = addScore(ranking, name, t); saveRank(ranking); } // 서버 저장 실패 → 이 기기에라도 남김
-  showRank();
-};
 async function showRankFresh() { showRank(); await loadShared(); if (!$('rank').classList.contains('hidden')) showRank(); } // 바로 보여주고, 최신 랭킹 받으면 다시 그림
 function showRank() {
-  $('rankScope').textContent = useShared() ? '모든 사람의 통합 랭킹이에요.' : '랭킹 서버에 연결할 수 없어 이 기기 랭킹을 보여줘요.';
-  const list = currentRank();
+  $('rankScope').textContent = sharedRank ? '아이디별 최고 기록이에요.' : '랭킹 서버에 연결할 수 없어요.';
+  const list = sharedRank || [];
   $('rankList').replaceChildren(...list.map((e, i) => {
     const li = document.createElement('li'), b = document.createElement('b'), name = document.createElement('span'), t = document.createElement('em');
     b.textContent = i + 1 + '위'; name.textContent = e.name; t.textContent = fmtTime(e.t); // textContent: 이름에 태그를 넣어도 글자로만 보임
