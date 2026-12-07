@@ -187,7 +187,7 @@ async function auth(fn) {
   say('확인하는 중…', false);
   const r = await rpc(fn, { p_id: id, p_pw: pw });
   if (r.data) { $('pwInput').value = ''; signupMode(false); return setMe({ id, token: r.data }); }
-  say(r.error === '23505' ? '이미 있는 아이디예요. 다른 아이디를 써 주세요.'
+  say(r.error === '23505' ? '중복된 아이디예요. 다른 아이디를 써 주세요.'
     : r.error === 'net' ? '서버에 연결할 수 없어요. 인터넷을 확인해 주세요.'
     : fn === 'login' ? '아이디 또는 비밀번호가 틀렸어요.' : '가입하지 못했어요. 잠시 뒤 다시 해 주세요.');
 }
