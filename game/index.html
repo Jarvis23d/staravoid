@@ -31,7 +31,7 @@
   <h1>별똥비</h1>
   <p>쏟아지는 별 조각을 최대한 오래 피하세요.<br>방향키 / WASD, 또는 화면 아무 데나 누르고 끌기.<br>5초마다 끝없이 더 빨라지고 많아집니다.</p>
   <button id="startBtn">시작하기</button>
-  <button class="rankBtn alt">랭킹 보기</button>
+  <button class="rankBtn alt">랭킹보기</button>
 </div>
 <div id="over" class="screen hidden">
   <h1>실패!</h1>
@@ -42,7 +42,7 @@
     <button>등록</button>
   </form>
   <button class="restart">다시 시작</button>
-  <button class="rankBtn alt">랭킹 보기</button>
+  <button class="rankBtn alt">랭킹보기</button>
 </div>
 <div id="rank" class="screen hidden">
   <h1>랭킹</h1>
@@ -62,7 +62,8 @@ function difficulty(t) {
     // 6단계까지는 기존 값, 그 뒤로는 단계마다 10%씩 줄어 0에 닿지 않음
     interval: stage <= 6 ? 0.75 - (stage - 1) * 0.11 : 0.2 * 0.9 ** (stage - 6),
     sideChance: Math.min(0.6, stage >= 3 ? 0.15 * (stage - 2) : 0), // 3단계부터 옆에서도 날아옴, 위에서 떨어지는 별이 남도록 60%에서 멈춤
-    splitChance: stage >= 10 ? 0.2 : 0,      // 10단계부터 가끔 3개로 갈라지는 별
+    splitChance: stage >= 5 ? 0.2 : 0,       // 5단계부터 가끔 3개로 갈라지는 별
+    backChance: stage >= 10 ? 0.2 : 0,       // 10단계부터 가다가 되돌아가는 별
   };
 }
 
@@ -96,7 +97,8 @@ function saveRank(list) { try { localStorage.setItem(RANK_KEY, JSON.stringify(li
   const S = STAGE_SECONDS;
   assert(difficulty(0).stage === 1 && difficulty(S - 0.01).stage === 1, '첫 구간은 1단계');
   assert(difficulty(S).stage === 2 && difficulty(6 * S).stage === 7 && difficulty(30 * S).stage === 31, '일정 시간마다 끝없이 단계 상승');
-  assert(difficulty(9 * S - 0.01).splitChance === 0 && difficulty(9 * S).splitChance > 0, '10단계부터 갈라지는 별');
+  assert(difficulty(4 * S - 0.01).splitChance === 0 && difficulty(4 * S).splitChance > 0, '5단계부터 갈라지는 별');
+  assert(difficulty(9 * S - 0.01).backChance === 0 && difficulty(9 * S).backChance > 0, '10단계부터 되돌아가는 별');
   for (let s = 1; s < 30; s++) {
     const a = difficulty((s - 1) * S), b = difficulty(s * S);
     assert(b.speed > a.speed && b.interval < a.interval && b.interval > 0, s + '→' + (s + 1) + '단계 난이도 상승');
@@ -168,13 +170,19 @@ $('rankBack').onclick = () => { $('rank').classList.add('hidden'); $('start').cl
 
 function spawn(d) {
   const r = 10 + Math.random() * 14, v = d.speed * (0.8 + Math.random() * 0.4);
+  // split/back: 나온 뒤 몇 초 뒤에 갈라질지/되돌아갈지 (0이면 안 함). 화면 안쪽 20~60% 지점쯤이 되게 계산
+  // 한 별은 둘 중 하나만: 되돌아가는 별이 아니면 갈라지는 별인지 봄
+  const roll = Math.random(), back = roll < d.backChance, splits = !back && roll < d.backChance + d.splitChance;
+  const at = 0.2 + Math.random() * 0.4;
+  let o;
   if (Math.random() < d.sideChance) {
     const fromLeft = Math.random() < 0.5;
-    game.rocks.push({ x: fromLeft ? -r : W + r, y: Math.random() * H * 0.9, vx: fromLeft ? v : -v, vy: v * 0.15, r });
+    o = { x: fromLeft ? -r : W + r, y: Math.random() * H * 0.9, vx: fromLeft ? v : -v, vy: v * 0.15, r, after: (W * at + r) / v };
   } else {
-    const split = Math.random() < d.splitChance ? H * (0.2 + Math.random() * 0.4) : 0; // 갈라질 높이
-    game.rocks.push({ x: Math.random() * W, y: -r, vx: (Math.random() - 0.5) * 60, vy: v, r, split });
+    o = { x: Math.random() * W, y: -r, vx: (Math.random() - 0.5) * 60, vy: v, r, after: (H * at + r) / v };
   }
+  o.split = splits ? o.after : 0; o.back = back ? o.after : 0;
+  game.rocks.push(o);
 }
 
 function update(dt) {
@@ -203,7 +211,8 @@ function update(dt) {
   for (const o of game.rocks) {
     o.x += o.vx * dt; o.y += o.vy * dt;
     if (Math.hypot(o.x - p.x, o.y - p.y) < o.r + p.r * 0.8) return end(); // 판정은 살짝 너그럽게
-    if (o.split && o.y >= o.split) { // 진행 방향 기준 왼쪽·가운데·오른쪽 3갈래로 퍼짐
+    if (o.back && (o.back -= dt) <= 0) { o.vx = -o.vx; o.vy = -o.vy; o.back = 0; o.turned = true; } // 온 방향으로 되돌아감
+    if (o.split && (o.split -= dt) <= 0) { // 진행 방향 기준 왼쪽·가운데·오른쪽 3갈래로 퍼짐
       o.dead = true;
       for (const a of [-0.5, 0, 0.5]) {
         const c = Math.cos(a), s = Math.sin(a);
@@ -211,7 +220,7 @@ function update(dt) {
       }
     }
   }
-  game.rocks = game.rocks.concat(born).filter(o => !o.dead && o.y < H + 50 && o.x > -50 && o.x < W + 50);
+  game.rocks = game.rocks.concat(born).filter(o => !o.dead && o.y < H + 50 && o.y > -60 && o.x > -50 && o.x < W + 50); // 위로 되돌아간 별도 화면 밖에서 지움
 }
 
 function draw() {
@@ -220,7 +229,7 @@ function draw() {
   ctx.fillStyle = `hsl(${230 - sky * 12}, 45%, ${9 + sky}%)`; // 단계가 오를수록 하늘색이 달라짐
   ctx.fillRect(0, 0, W, H);
   for (const o of game.rocks) {
-    ctx.fillStyle = o.split ? '#ff5c9a' : '#ffb35c'; ctx.beginPath(); // 갈라질 별은 분홍색
+    ctx.fillStyle = o.split ? '#ff5c9a' : o.back || o.turned ? '#5cc8ff' : '#ffb35c'; ctx.beginPath(); // 갈라질 별은 분홍, 되돌아가는 별은 하늘색
     for (let i = 0; i < 5; i++) { const a = i * 2.513 + o.r; ctx.lineTo(o.x + Math.cos(a) * o.r, o.y + Math.sin(a) * o.r); }
     ctx.fill();
   }
