@@ -46,6 +46,7 @@
 </div>
 <div id="rank" class="screen hidden">
   <h1>랭킹</h1>
+  <p id="rankScope"></p>
   <ol id="rankList"></ol>
   <p id="rankEmpty">아직 기록이 없어요.</p>
   <button id="rankBack" class="alt">처음으로</button>
@@ -136,36 +137,67 @@ function start() {
     player: { x: W / 2, y: H * 0.8, r: 14, speed: 320 } });
   for (const id of ['start', 'over', 'rank']) $(id).classList.add('hidden');
   game.last = performance.now();
+  loadShared(); // 판이 끝날 때 순위를 최신 랭킹으로 계산하려고 미리 받아둠
 }
-let ranking = loadRank();
+let ranking = loadRank(); // 이 기기 랭킹
+
+// 통합 랭킹: Supabase scores 테이블. 누구나 읽기·추가만 가능(수정·삭제는 테이블 규칙으로 막힘), 로그인 없음
+// 아래 키는 공개용(publishable)이라 코드에 있어도 됨. 서버에 연결 못 하면 이 기기 랭킹을 씀
+const SB_URL = 'https://yzlxbesaailfzcffjsqk.supabase.co/rest/v1/scores', SB_KEY = 'sb_publishable_DcpO7zzC8Q8MR0okdRRZiQ_7SY4t1ln';
+let sharedRank = null; // null = 아직 못 받음/연결 안 됨
+const validScore = e => e && typeof e.name === 'string' && Number.isFinite(e.t) && e.t >= 0 && e.t < 86400; // 다른 사람이 쓴 값은 믿지 않음
+const useShared = () => sharedRank !== null;
+const currentRank = () => useShared() ? sharedRank : ranking;
+async function loadShared() {
+  try {
+    const r = await fetch(`${SB_URL}?select=name,t&order=t.desc,created_at.asc&limit=${RANK_SIZE}`, // 같은 기록이면 먼저 세운 사람이 위
+      { headers: { apikey: SB_KEY }, signal: AbortSignal.timeout?.(8000) });
+    if (!r.ok) return;
+    const rows = await r.json();
+    if (Array.isArray(rows)) sharedRank = rows.filter(validScore).map(e => ({ name: e.name.slice(0, 10), t: e.t }));
+  } catch {} // 오프라인 등: 마지막으로 받은 랭킹(또는 이 기기 랭킹) 유지
+}
+async function saveShared(name, t) {
+  try {
+    const r = await fetch(SB_URL, { method: 'POST', signal: AbortSignal.timeout?.(8000),
+      headers: { apikey: SB_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify({ name, t }) });
+    return r.ok;
+  } catch { return false; }
+}
+loadShared();
+
 function end() {
   game.state = 'over';
   $('overMsg').textContent = `${fmtTime(game.elapsed)} 버텼어요.`;
-  const place = rankOf(ranking, game.elapsed);
+  const place = rankOf(currentRank(), game.elapsed);
   $('nameForm').classList.toggle('hidden', !place);
   if (place) { $('nameMsg').textContent = `🏆 랭킹 ${place}위! 이름을 남기세요.`; $('nameInput').value = ''; }
   $('over').classList.remove('hidden');
 }
-$('nameForm').onsubmit = e => {
+$('nameForm').onsubmit = async e => {
   e.preventDefault();
-  ranking = addScore(ranking, $('nameInput').value.trim() || '이름없음', game.elapsed);
-  saveRank(ranking);
+  const name = $('nameInput').value.trim().slice(0, 10) || '이름없음', t = game.elapsed;
   $('nameForm').classList.add('hidden'); // 한 판에 한 번만 등록
+  if (useShared() && await saveShared(name, t)) await loadShared();
+  else { ranking = addScore(ranking, name, t); saveRank(ranking); } // 서버 저장 실패 → 이 기기에라도 남김
   showRank();
 };
+async function showRankFresh() { showRank(); await loadShared(); if (!$('rank').classList.contains('hidden')) showRank(); } // 바로 보여주고, 최신 랭킹 받으면 다시 그림
 function showRank() {
-  $('rankList').replaceChildren(...ranking.map((e, i) => {
+  $('rankScope').textContent = useShared() ? '모든 사람의 통합 랭킹이에요.' : '랭킹 서버에 연결할 수 없어 이 기기 랭킹을 보여줘요.';
+  const list = currentRank();
+  $('rankList').replaceChildren(...list.map((e, i) => {
     const li = document.createElement('li'), b = document.createElement('b'), name = document.createElement('span'), t = document.createElement('em');
     b.textContent = i + 1 + '위'; name.textContent = e.name; t.textContent = fmtTime(e.t); // textContent: 이름에 태그를 넣어도 글자로만 보임
     li.append(b, name, t); return li;
   }));
-  $('rankEmpty').classList.toggle('hidden', ranking.length > 0);
+  $('rankEmpty').classList.toggle('hidden', list.length > 0);
   for (const id of ['start', 'over']) $(id).classList.add('hidden');
   $('rank').classList.remove('hidden');
 }
 $('startBtn').onclick = start;
 document.querySelectorAll('.restart').forEach(b => b.onclick = start);
-document.querySelectorAll('.rankBtn').forEach(b => b.onclick = showRank);
+document.querySelectorAll('.rankBtn').forEach(b => b.onclick = showRankFresh);
 $('rankBack').onclick = () => { $('rank').classList.add('hidden'); $('start').classList.remove('hidden'); };
 
 function spawn(d) {
