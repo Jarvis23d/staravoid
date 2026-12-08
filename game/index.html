@@ -188,7 +188,8 @@ const $ = id => document.getElementById(id);
 function start() {
   if (!me) { for (const id of ['over', 'rank']) $(id).classList.add('hidden'); return $('start').classList.remove('hidden'); } // 로그인해야 시작
   const mw = W * MAP_SCALE, mh = H * MAP_SCALE; // 맵 크기는 시작할 때 화면 크기로 정하고 그 판 동안 그대로
-  Object.assign(game, { state: 'play', elapsed: 0, spawnTimer: 0, rocks: [], pull: { x: 0, y: 0 }, items: [], followUp: false, itemTimer: nextShield(), mw, mh,
+  const gap = Math.max(W, H) / 2 + 30; // 별은 맵 끝에서 이만큼 바깥(벽에 붙어도 화면 밖)에서 출발해 날아옴
+  Object.assign(game, { state: 'play', elapsed: 0, spawnTimer: 0, rocks: [], pull: { x: 0, y: 0 }, items: [], followUp: false, itemTimer: nextShield(), mw, mh, gap,
     player: { x: mw / 2, y: mh * 0.6, r: 9, speed: 320, shield: 0, inv: 0 } });
   for (const id of ['start', 'over', 'rank']) $(id).classList.add('hidden');
   game.last = performance.now();
@@ -323,13 +324,13 @@ function spawn(d) {
   const roll = Math.random(), back = roll < d.backChance, home = !back && roll < d.backChance + d.homeChance,
     splits = !back && !home && roll < d.backChance + d.homeChance + d.splitChance;
   const at = 0.2 + Math.random() * 0.4;
-  const mw = game.mw, mh = game.mh;
+  const mw = game.mw, mh = game.mh, g = game.gap;
   let o;
   if (Math.random() < d.sideChance) {
     const fromLeft = Math.random() < 0.5;
-    o = { x: fromLeft ? -r : mw + r, y: Math.random() * mh * 0.9, vx: fromLeft ? v : -v, vy: v * 0.15, r, after: (mw * at + r) / v };
+    o = { x: fromLeft ? -g : mw + g, y: Math.random() * mh * 0.9, vx: fromLeft ? v : -v, vy: v * 0.15, r, after: (mw * at + g) / v };
   } else {
-    o = { x: Math.random() * mw, y: -r, vx: (Math.random() - 0.5) * 60, vy: v, r, after: (mh * at + r) / v };
+    o = { x: Math.random() * mw, y: -g, vx: (Math.random() - 0.5) * 60, vy: v, r, after: (mh * at + g) / v };
   }
   o.split = splits ? o.after : 0; o.back = back ? o.after : 0;
   if (home) { o.home = HOME_TIME; o.homing = true; o.vx *= 0.8; o.vy *= 0.8; } // 따라오는 별은 조금 느리게
@@ -382,7 +383,7 @@ function update(dt) {
       p.shield--; p.inv = 1; o.dead = true; continue; // 쉴드 하나가 막아주고, 1초 동안 무적이라 옆 별에 바로 또 맞지 않음
     }
     o.rot += o.spin * dt;
-    if (o.home > 0) { o.home -= dt; steer(o, p.x, p.y, dt); } // 정해진 시간 동안만 플레이어 쪽으로 휨
+    if (o.home > 0 && o.x > 0 && o.x < game.mw && o.y > 0) { o.home -= dt; steer(o, p.x, p.y, dt); } // 맵에 들어온 뒤 정해진 시간 동안만 플레이어 쪽으로 휨
     if (o.back && (o.back -= dt) <= 0) { o.back = 0; o.turned = true; o.turn = { t: 0, vx: o.vx, vy: o.vy }; } // 온 방향으로 되돌아가기 시작
     if (o.turn && o.turn.t < TURN_TIME) { // 확 뒤집지 않고 천천히 멈췄다가 반대로 빨라짐
       o.turn.t = Math.min(TURN_TIME, o.turn.t + dt);
@@ -396,7 +397,7 @@ function update(dt) {
       }
     }
   }
-  game.rocks = game.rocks.concat(born).filter(o => !o.dead && o.y < game.mh + 50 && o.y > -60 && o.x > -50 && o.x < game.mw + 50); // 맵 밖으로 나간 별은 사라짐
+  game.rocks = game.rocks.concat(born).filter(o => !o.dead && o.y < game.mh + game.gap + 60 && o.y > -game.gap - 60 && o.x > -game.gap - 60 && o.x < game.mw + game.gap + 60); // 출발점보다 더 멀리 나간 별은 사라짐
 }
 
 // 시작·결과·랭킹 화면 뒤 배경: 반짝이는 별과 가끔 지나가는 별똥별 (게임 중엔 안 그림)
