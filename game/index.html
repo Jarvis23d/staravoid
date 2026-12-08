@@ -171,16 +171,16 @@ addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; key
 addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
 const DRAG_MAX_SPEED = 2000; // px/초, 끌어서 움직일 때 최고 속도 (방향키는 650)
 const DRAG_SMOOTH = 120;    // 클수록 손가락을 바짝 따라가고, 작을수록 부드럽지만 늦게 따라감
-// 화면 아무 데나 누르고 끌면, 손가락이 움직인 거리·방향 그대로 캐릭터가 움직임
+const DRAG_GAIN = 1.6;      // 손가락 1px당 구가 가는 거리 (맵이 커서 1:1이면 덜 가는 느낌)
+// 화면 아무 데나 누르고 끌면, 손가락이 움직인 방향으로 거리×DRAG_GAIN 만큼 캐릭터가 움직임
 let drag = null;
 cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); drag = { x: e.clientX, y: e.clientY }; });
 cv.addEventListener('pointermove', e => {
   if (!drag) return;
-  if (game.state === 'play') { game.pull.x += e.clientX - drag.x; game.pull.y += e.clientY - drag.y; } // 끈 만큼 쌓아두고 update에서 최고 속도로 따라감
+  if (game.state === 'play') { game.pull.x += (e.clientX - drag.x) * DRAG_GAIN; game.pull.y += (e.clientY - drag.y) * DRAG_GAIN; } // 끈 만큼 쌓아두고 update에서 최고 속도로 따라감
   drag = { x: e.clientX, y: e.clientY };
 });
-// 손을 떼면 아직 못 따라간 이동은 버리고 그 자리에서 멈춤 (미끄러지지 않게)
-for (const ev of ['pointerup', 'pointercancel']) cv.addEventListener(ev, () => { drag = null; if (game.pull) game.pull.x = game.pull.y = 0; });
+for (const ev of ['pointerup', 'pointercancel']) cv.addEventListener(ev, () => { drag = null; }); // 손 떼도 남은 거리는 끝까지 감
 
 const game = { state: 'ready', elapsed: 0, spawnTimer: 0, player: null, rocks: [], last: 0 };
 const $ = id => document.getElementById(id);
