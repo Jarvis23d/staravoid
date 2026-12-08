@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
-<title>별별사이</title>
+<title>스타플레이어</title>
 <style>
   html, body { margin: 0; height: 100%; background: #0b1020; color: #e8ecff; font-family: system-ui, sans-serif; overflow: hidden; touch-action: none; }
   canvas { display: block; width: 100vw; height: 100vh; }
@@ -50,7 +50,7 @@
 <canvas id="c"></canvas>
 <div id="hud"><span id="time">0.0초</span></div>
 <div id="start" class="screen">
-  <h1>별별사이</h1>
+  <h1>스타플레이어</h1>
   <p>쏟아지는 별 조각을 최대한 오래 피하세요.<br>방향키 / WASD, 또는 화면 아무 데나 누르고 끌기.<br>5초마다 끝없이 더 빨라지고 많아집니다.<br>가끔 나오는 쉴드를 먹으면 별을 한 번 막아줘요.</p>
   <form id="loginForm">
     <div class="guide su">새 아이디와 비밀번호를 만들어 주세요.<br>비밀번호는 잊으면 찾을 수 없어요.</div>
@@ -103,6 +103,7 @@ function steer(o, tx, ty, dt) { // 속력은 그대로 두고 방향만 목표 �
 const nextShield = () => SHIELD_MIN + Math.random() * (SHIELD_MAX - SHIELD_MIN);
 // 화면 크기 맞춤: 넓은 화면엔 별을 더 많이 내보내서 휴대폰과 PC의 별 밀도(같은 넓이에 있는 별 수)를 같게 함
 // 기준은 휴대폰 세로 화면(400x800). 위에서 오는 별은 화면 너비에, 옆에서 오는 별은 화면 높이에 비례
+const MAP_SCALE = 2; // 맵은 화면의 가로세로 2배, 화면(카메라)이 내 구를 따라감
 const REF_W = 400, REF_H = 800;
 const crowd = (w, h, side) => (1 - side) * w / REF_W + side * h / REF_H;
 // 경과 시간(초) → 단계(1부터 끝없이)와 그 단계의 장애물 속도/생성 간격
@@ -186,8 +187,9 @@ const $ = id => document.getElementById(id);
 
 function start() {
   if (!me) { for (const id of ['over', 'rank']) $(id).classList.add('hidden'); return $('start').classList.remove('hidden'); } // 로그인해야 시작
-  Object.assign(game, { state: 'play', elapsed: 0, spawnTimer: 0, rocks: [], pull: { x: 0, y: 0 }, item: null, itemTimer: nextShield(),
-    player: { x: W / 2, y: H * 0.8, r: 9, speed: 320, shield: 0, inv: 0 } });
+  const mw = W * MAP_SCALE, mh = H * MAP_SCALE; // 맵 크기는 시작할 때 화면 크기로 정하고 그 판 동안 그대로
+  Object.assign(game, { state: 'play', elapsed: 0, spawnTimer: 0, rocks: [], pull: { x: 0, y: 0 }, item: null, itemTimer: nextShield(), mw, mh,
+    player: { x: mw / 2, y: mh * 0.6, r: 9, speed: 320, shield: 0, inv: 0 } });
   for (const id of ['start', 'over', 'rank']) $(id).classList.add('hidden');
   game.last = performance.now();
 }
@@ -321,12 +323,13 @@ function spawn(d) {
   const roll = Math.random(), back = roll < d.backChance, home = !back && roll < d.backChance + d.homeChance,
     splits = !back && !home && roll < d.backChance + d.homeChance + d.splitChance;
   const at = 0.2 + Math.random() * 0.4;
+  const mw = game.mw, mh = game.mh;
   let o;
   if (Math.random() < d.sideChance) {
     const fromLeft = Math.random() < 0.5;
-    o = { x: fromLeft ? -r : W + r, y: Math.random() * H * 0.9, vx: fromLeft ? v : -v, vy: v * 0.15, r, after: (W * at + r) / v };
+    o = { x: fromLeft ? -r : mw + r, y: Math.random() * mh * 0.9, vx: fromLeft ? v : -v, vy: v * 0.15, r, after: (mw * at + r) / v };
   } else {
-    o = { x: Math.random() * W, y: -r, vx: (Math.random() - 0.5) * 60, vy: v, r, after: (H * at + r) / v };
+    o = { x: Math.random() * mw, y: -r, vx: (Math.random() - 0.5) * 60, vy: v, r, after: (mh * at + r) / v };
   }
   o.split = splits ? o.after : 0; o.back = back ? o.after : 0;
   if (home) { o.home = HOME_TIME; o.homing = true; o.vx *= 0.8; o.vy *= 0.8; } // 따라오는 별은 조금 느리게
@@ -349,13 +352,14 @@ function update(dt) {
     const k = Math.min(plen * (1 - Math.exp(-DRAG_SMOOTH * dt)), DRAG_MAX_SPEED * dt) / plen;
     p.x += pl.x * k; p.y += pl.y * k; pl.x -= pl.x * k; pl.y -= pl.y * k;
   }
-  const cx = Math.max(p.r, Math.min(W - p.r, p.x)), cy = Math.max(p.r, Math.min(H - p.r, p.y));
+  const cx = Math.max(p.r, Math.min(game.mw - p.r, p.x)), cy = Math.max(p.r, Math.min(game.mh - p.r, p.y));
   if (cx !== p.x) pl.x = 0; if (cy !== p.y) pl.y = 0; // 벽에 막힌 만큼은 버려서 반대로 끌 때 바로 반응
   p.x = cx; p.y = cy;
 
   // 쉴드 아이템: 쉴드가 없을 때만 타이머가 돌고, 먹으면 쉴드가 생김
   if (!game.item && (game.itemTimer -= dt) <= 0) {
-    game.item = { x: 40 + Math.random() * (W - 80), y: H * 0.3 + Math.random() * H * 0.6, r: 12, life: SHIELD_LIFE };
+    const near = (c, span, max) => Math.max(40, Math.min(max - 40, c + (Math.random() - 0.5) * span)); // 맵 어디든 말고 지금 보이는 화면 안쪽에
+    game.item = { x: near(p.x, W * 0.7, game.mw), y: near(p.y, H * 0.7, game.mh), r: 12, life: SHIELD_LIFE };
     game.itemTimer = nextShield();
   }
   const it = game.item;
@@ -364,7 +368,7 @@ function update(dt) {
   if (p.inv > 0) p.inv -= dt;
 
   game.spawnTimer -= dt;
-  while (game.spawnTimer <= 0) { spawn(d); game.spawnTimer += d.interval / crowd(W, H, d.sideChance); }
+  while (game.spawnTimer <= 0) { spawn(d); game.spawnTimer += d.interval / crowd(game.mw, game.mh, d.sideChance); } // 맵이 넓은 만큼 많이 나와서 같은 넓이에 있는 별 수는 그대로
 
   const born = [];
   for (const o of game.rocks) {
@@ -388,7 +392,7 @@ function update(dt) {
       }
     }
   }
-  game.rocks = game.rocks.concat(born).filter(o => !o.dead && o.y < H + 50 && o.y > -60 && o.x > -50 && o.x < W + 50); // 위로 되돌아간 별도 화면 밖에서 지움
+  game.rocks = game.rocks.concat(born).filter(o => !o.dead && o.y < game.mh + 50 && o.y > -60 && o.x > -50 && o.x < game.mw + 50); // 맵 밖으로 나간 별은 사라짐
 }
 
 // 시작·결과·랭킹 화면 뒤 배경: 반짝이는 별과 가끔 지나가는 별똥별 (게임 중엔 안 그림)
@@ -426,12 +430,22 @@ function drawStarfield(now) {
 function draw() {
   const d = difficulty(game.elapsed);
   const sky = Math.min(6, d.stage); // 끝없이 밝아지면 별이 안 보여서 6단계 색에서 멈춤
-  ctx.fillStyle = `hsl(${230 - sky * 12}, 45%, ${9 + sky}%)`; // 단계가 오를수록 하늘색이 달라짐
+  const skyCol = `hsl(${230 - sky * 12}, 45%, ${9 + sky}%)`; // 단계가 오를수록 하늘색이 달라짐
+  const p = game.player, inMap = p && game.state !== 'ready';
+  ctx.fillStyle = inMap ? '#03040a' : skyCol; // 맵 바깥은 거의 검정
   ctx.fillRect(0, 0, W, H);
-  if (game.state !== 'play') drawStarfield(performance.now());
+  ctx.save();
+  if (inMap) {
+    ctx.translate(Math.round(W / 2 - p.x), Math.round(H / 2 - p.y)); // 카메라: 내 구가 항상 화면 가운데
+    ctx.fillStyle = skyCol; ctx.fillRect(0, 0, game.mw, game.mh);
+    ctx.fillStyle = 'rgba(255,255,255,.35)'; // 맵에 박힌 작은 별: 움직일 때 화면이 흘러가는 게 보이게
+    for (const s of bgStars) { ctx.beginPath(); ctx.arc(s.x * game.mw, s.y * game.mh, s.r * 0.6, 0, 6.283); ctx.fill(); }
+    ctx.strokeStyle = 'rgba(124,243,196,.5)'; ctx.lineWidth = 3; ctx.strokeRect(0, 0, game.mw, game.mh); // 맵 끝
+  }
   for (const o of game.rocks) {
     const col = o.homing ? '#000' : o.split ? '#ff5c9a' : o.back || o.turned ? '#5cc8ff' : '#ffb35c'; // 따라오는 별은 검정, 갈라질 별은 분홍, 되돌아가는 별은 하늘색
-    ctx.globalAlpha = 0.18; ctx.strokeStyle = o.homing ? '#ff4d4d' : col; // 검은 꼬리는 안 보여서 빨간 꼬리 ctx.lineWidth = o.r * 0.45; ctx.lineCap = 'round'; // 지나온 쪽으로 옅은 꼬리
+    ctx.globalAlpha = 0.18; ctx.strokeStyle = o.homing ? '#ff4d4d' : col; // 검은 꼬리는 안 보여서 빨간 꼬리
+    ctx.lineWidth = o.r * 0.45; ctx.lineCap = 'round'; // 지나온 쪽으로 옅은 꼬리
     ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.lineTo(o.x - o.vx * 0.06, o.y - o.vy * 0.06); ctx.stroke(); ctx.globalAlpha = 1;
     ctx.fillStyle = col; ctx.beginPath();
     for (let i = 0; i < 5; i++) { const a = i * 2.513 + o.rot; ctx.lineTo(o.x + Math.cos(a) * o.r, o.y + Math.sin(a) * o.r); }
@@ -451,7 +465,6 @@ function draw() {
     ctx.beginPath(); ctx.moveTo(0, -s * 0.6); ctx.lineTo(0, s * 0.6); ctx.moveTo(-s * 0.45, -s * 0.2); ctx.lineTo(s * 0.45, -s * 0.2); // 방패 가운데 십자 무늬
     ctx.strokeStyle = '#5c7cff'; ctx.stroke(); ctx.restore(); ctx.globalAlpha = 1;
   }
-  const p = game.player;
   if (p) {
     ctx.globalAlpha = p.inv > 0 && pulse < 0 ? 0.35 : 1; // 쉴드가 깨진 뒤 무적 동안 깜빡임
     ctx.shadowColor = '#7cf3c4'; ctx.shadowBlur = 20; ctx.fillStyle = '#7cf3c4';
@@ -459,6 +472,8 @@ function draw() {
     ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 3;
     for (let i = 0; i < p.shield; i++) { ctx.beginPath(); ctx.arc(p.x, p.y, p.r + 9 + i * 6 + pulse, 0, Math.PI * 2); ctx.stroke(); } // 쉴드 개수만큼 고리
   }
+  ctx.restore();
+  if (game.state !== "play") drawStarfield(performance.now()); // 시작·결과·랭킹 화면 반짝이는 별은 맨 위에
   $('time').textContent = fmtTime(game.elapsed);}
 
 function loop(now) {
