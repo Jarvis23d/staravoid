@@ -169,8 +169,8 @@ const keys = {};
 // 이름 입력 중엔 게임 조작 안 함
 addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; keys[e.key.toLowerCase()] = true; if (e.key.startsWith('Arrow')) e.preventDefault(); });
 addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
-const DRAG_MAX_SPEED = 900; // px/초, 끌어서 움직일 때 최고 속도 (방향키는 320)
-const DRAG_SMOOTH = 30;     // 클수록 손가락을 바짝 따라가고, 작을수록 부드럽지만 늦게 따라감
+const DRAG_MAX_SPEED = 1100; // px/초, 끌어서 움직일 때 최고 속도 (방향키는 400)
+const DRAG_SMOOTH = 45;     // 클수록 손가락을 바짝 따라가고, 작을수록 부드럽지만 늦게 따라감
 // 화면 아무 데나 누르고 끌면, 손가락이 움직인 거리·방향 그대로 캐릭터가 움직임
 let drag = null;
 cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); drag = { x: e.clientX, y: e.clientY }; });
@@ -190,7 +190,7 @@ function start() {
   const mw = W * MAP_SCALE, mh = H * MAP_SCALE; // 맵 크기는 시작할 때 화면 크기로 정하고 그 판 동안 그대로
   const gap = Math.max(W, H) / 2 + 30; // 별은 맵 끝에서 이만큼 바깥(벽에 붙어도 화면 밖)에서 출발해 날아옴
   Object.assign(game, { state: 'play', elapsed: 0, spawnTimer: 0, rocks: [], pull: { x: 0, y: 0 }, items: [], followUp: false, itemTimer: nextShield(), mw, mh, gap,
-    player: { x: mw / 2, y: mh * 0.6, r: 9, speed: 320, shield: 0, inv: 0 } });
+    player: { x: mw / 2, y: mh * 0.6, r: 9, speed: 400, shield: 0, inv: 0 } });
   for (const id of ['start', 'over', 'rank']) $(id).classList.add('hidden');
   game.last = performance.now();
 }
