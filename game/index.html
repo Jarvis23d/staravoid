@@ -90,7 +90,7 @@
 
 <script>
 const STAGE_SECONDS = 5; // 몇 초마다 단계가 오르는지
-const SHIELD_MIN = 6, SHIELD_MAX = 16, SHIELD_LIFE = 8, SHIELD_CAP = 2, SHIELD_COUNT = 2; // 쉴드 아이템: 6~16초 사이 무작위로 한 번에 2개씩(맵이 넓어서) 계속 나와서 8초 동안 남음, 쉴드는 2개까지 쌓임
+const SHIELD_MIN = 6, SHIELD_MAX = 16, SHIELD_LIFE = 8, SHIELD_CAP = 2, SHIELD_COUNT = 2; // 쉴드 아이템: 6~16초 사이 무작위로 1~2개씩(맵이 넓어서) 계속 나와서 8초 동안 남음, 쉴드는 2개까지 쌓임
 const TURN_TIME = 0.5; // 되돌아가는 별이 멈췄다가 반대로 가는 데 걸리는 시간(초)
 // 따라오는 별(20단계부터): 처음 1.5초만 1초에 0.6라디안(약 35도)까지 플레이어 쪽으로 휘고, 그 뒤엔 곧게 감 → 옆으로 비키면 피할 수 있음
 const HOME_TIME = 1.5, HOME_TURN = 0.6;
@@ -188,7 +188,7 @@ const $ = id => document.getElementById(id);
 function start() {
   if (!me) { for (const id of ['over', 'rank']) $(id).classList.add('hidden'); return $('start').classList.remove('hidden'); } // 로그인해야 시작
   const mw = W * MAP_SCALE, mh = H * MAP_SCALE; // 맵 크기는 시작할 때 화면 크기로 정하고 그 판 동안 그대로
-  Object.assign(game, { state: 'play', elapsed: 0, spawnTimer: 0, rocks: [], pull: { x: 0, y: 0 }, items: [], itemTimer: nextShield(), mw, mh,
+  Object.assign(game, { state: 'play', elapsed: 0, spawnTimer: 0, rocks: [], pull: { x: 0, y: 0 }, items: [], followUp: false, itemTimer: nextShield(), mw, mh,
     player: { x: mw / 2, y: mh * 0.6, r: 9, speed: 320, shield: 0, inv: 0 } });
   for (const id of ['start', 'over', 'rank']) $(id).classList.add('hidden');
   game.last = performance.now();
@@ -356,11 +356,14 @@ function update(dt) {
   if (cx !== p.x) pl.x = 0; if (cy !== p.y) pl.y = 0; // 벽에 막힌 만큼은 버려서 반대로 끌 때 바로 반응
   p.x = cx; p.y = cy;
 
-  // 쉴드 아이템: 바닥에 남은 게 없을 때 타이머가 돌고, 한 번에 SHIELD_COUNT개씩 나옴. 먹으면 쉴드가 생김
-  if (!game.items.length && (game.itemTimer -= dt) <= 0) {
+  // 쉴드 아이템: 반반 확률로 2개가 한꺼번에 나오거나, 1개 나온 뒤 1~4초 안에 다른 곳에 1개 더 나옴. 맵에는 SHIELD_COUNT개까지
+  if (game.items.length < SHIELD_COUNT && (game.itemTimer -= dt) <= 0) {
     const near = (c, span, max) => Math.max(40, Math.min(max - 40, c + (Math.random() - 0.5) * span)); // 맵 어디든 말고 지금 보이는 화면 안쪽에
-    for (let i = 0; i < SHIELD_COUNT; i++) game.items.push({ x: near(p.x, W * 0.7, game.mw), y: near(p.y, H * 0.7, game.mh), r: 12, life: SHIELD_LIFE });
-    game.itemTimer = nextShield();
+    const both = !game.followUp && Math.random() < 0.5;
+    for (let i = 0; i < (both ? 2 : 1) && game.items.length < SHIELD_COUNT; i++)
+      game.items.push({ x: near(p.x, W * 0.7, game.mw), y: near(p.y, H * 0.7, game.mh), r: 12, life: SHIELD_LIFE });
+    game.followUp = !both && !game.followUp; // 하나만 나왔으면 곧 하나 더
+    game.itemTimer = game.followUp ? 1 + Math.random() * 3 : nextShield();
   }
   game.items = game.items.filter(it => {
     if (Math.hypot(it.x - p.x, it.y - p.y) < it.r + p.r) { p.shield = Math.min(SHIELD_CAP, p.shield + 1); return false; }
