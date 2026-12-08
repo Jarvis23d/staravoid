@@ -173,7 +173,7 @@ addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; key
 addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
 const DRAG_MAX_SPEED = 2000; // px/초, 끌어서 움직일 때 최고 속도 (방향키는 650)
 const DRAG_SMOOTH = 120;    // 클수록 손가락을 바짝 따라가고, 작을수록 부드럽지만 늦게 따라감
-const DRAG_GAIN = 1.5;      // 손가락 1px당 구가 가는 거리 (맵이 커서 1:1이면 덜 가는 느낌)
+const DRAG_GAIN = 1;        // 손가락 1px당 구가 가는 거리
 // 화면 아무 데나 누르고 끌면, 손가락이 움직인 방향으로 거리×DRAG_GAIN 만큼 캐릭터가 움직임
 let drag = null;
 cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); drag = { x: e.clientX, y: e.clientY }; });
