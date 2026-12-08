@@ -90,7 +90,7 @@
 
 <script>
 const STAGE_SECONDS = 5; // 몇 초마다 단계가 오르는지
-const SHIELD_MIN = 12, SHIELD_MAX = 25, SHIELD_LIFE = 4, SHIELD_CAP = 2, SHIELD_COUNT = 2; // 쉴드 아이템: 12~25초 사이 무작위로 1~2개씩(맵이 넓어서) 계속 나와서 4초 동안 남음(마지막 1.5초는 깜빡임), 쉴드는 2개까지 쌓임
+const SHIELD_MIN = 12, SHIELD_MAX = 25, SHIELD_LIFE = 4, SHIELD_CAP = 2; // 쉴드 아이템: 12~25초 사이 무작위로 1개씩 나와서 4초 동안 남음(마지막 1.5초는 깜빡임), 쉴드는 2개까지 쌓임
 const TURN_TIME = 0.5; // 되돌아가는 별이 멈췄다가 반대로 가는 데 걸리는 시간(초)
 // 따라오는 별(20단계부터): 처음 1.5초만 1초에 0.6라디안(약 35도)까지 플레이어 쪽으로 휘고, 그 뒤엔 곧게 감 → 옆으로 비키면 피할 수 있음
 const HOME_TIME = 1.5, HOME_TURN = 0.6;
@@ -104,7 +104,7 @@ const nextShield = () => SHIELD_MIN + Math.random() * (SHIELD_MAX - SHIELD_MIN);
 // 화면 크기 맞춤: 넓은 화면엔 별을 더 많이 내보내서 휴대폰과 PC의 별 밀도(같은 넓이에 있는 별 수)를 같게 함
 // 기준은 휴대폰 세로 화면(400x800). 위에서 오는 별은 화면 너비에, 옆에서 오는 별은 화면 높이에 비례
 const MAP_SCALE = 2; // 맵은 화면의 가로세로 2배, 화면(카메라)이 내 구를 따라감
-const VIEW_ZOOM = 0.62; // 1보다 작을수록 화면에 맵이 더 넓게 보임 (모든 게 그만큼 작아 보임)
+const VIEW_ZOOM = 1;    // 1보다 작을수록 화면에 맵이 더 넓게 보임 (모든 게 그만큼 작아 보임)
 const REF_W = 400, REF_H = 800;
 const crowd = (w, h, side) => (1 - side) * w / REF_W + side * h / REF_H;
 // 경과 시간(초) → 단계(1부터 끝없이)와 그 단계의 장애물 속도/생성 간격
@@ -192,7 +192,7 @@ function start() {
   if (!me) { for (const id of ['over', 'rank']) $(id).classList.add('hidden'); return $('start').classList.remove('hidden'); } // 로그인해야 시작
   const mw = W * MAP_SCALE, mh = H * MAP_SCALE; // 맵 크기는 시작할 때 화면 크기로 정하고 그 판 동안 그대로
   const gap = Math.max(W, H) / 2 / VIEW_ZOOM + 30; // 별은 맵 끝에서 이만큼 바깥(벽에 붙어도 화면 밖)에서 출발해 날아옴
-  Object.assign(game, { state: 'play', elapsed: 0, spawnTimer: 0, rocks: [], pull: { x: 0, y: 0 }, items: [], followUp: false, itemTimer: nextShield(), mw, mh, gap,
+  Object.assign(game, { state: 'play', elapsed: 0, spawnTimer: 0, rocks: [], pull: { x: 0, y: 0 }, items: [], itemTimer: nextShield(), mw, mh, gap,
     player: { x: mw / 2, y: mh * 0.6, r: 8.1, speed: 650, shield: 0, inv: 0 } });
   for (const id of ['start', 'over', 'rank']) $(id).classList.add('hidden');
   game.last = performance.now();
@@ -360,14 +360,11 @@ function update(dt) {
   if (cx !== p.x) pl.x = 0; if (cy !== p.y) pl.y = 0; // 벽에 막힌 만큼은 버려서 반대로 끌 때 바로 반응
   p.x = cx; p.y = cy;
 
-  // 쉴드 아이템: 반반 확률로 2개가 한꺼번에 나오거나, 1개 나온 뒤 1~4초 안에 다른 곳에 1개 더 나옴. 맵에는 SHIELD_COUNT개까지
-  if (game.items.length < SHIELD_COUNT && (game.itemTimer -= dt) <= 0) {
+  // 쉴드 아이템: 맵에 1개만, 사라지거나 먹은 뒤 다시 12~25초 기다림
+  if (!game.items.length && (game.itemTimer -= dt) <= 0) {
     const near = (c, span, max) => Math.max(40, Math.min(max - 40, c + (Math.random() - 0.5) * span)); // 맵 어디든 말고 지금 보이는 화면 안쪽에
-    const both = !game.followUp && Math.random() < 0.5;
-    for (let i = 0; i < (both ? 2 : 1) && game.items.length < SHIELD_COUNT; i++)
-      game.items.push({ x: near(p.x, W * 0.7, game.mw), y: near(p.y, H * 0.7, game.mh), r: 12, life: SHIELD_LIFE });
-    game.followUp = !both && !game.followUp; // 하나만 나왔으면 곧 하나 더
-    game.itemTimer = game.followUp ? 1 + Math.random() * 3 : nextShield();
+    game.items.push({ x: near(p.x, W * 0.7, game.mw), y: near(p.y, H * 0.7, game.mh), r: 12, life: SHIELD_LIFE });
+    game.itemTimer = nextShield();
   }
   game.items = game.items.filter(it => {
     if (Math.hypot(it.x - p.x, it.y - p.y) < it.r + p.r) { p.shield = Math.min(SHIELD_CAP, p.shield + 1); return false; }
