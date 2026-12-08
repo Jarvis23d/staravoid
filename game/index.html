@@ -104,7 +104,7 @@ const nextShield = () => SHIELD_MIN + Math.random() * (SHIELD_MAX - SHIELD_MIN);
 // 화면 크기 맞춤: 넓은 화면엔 별을 더 많이 내보내서 휴대폰과 PC의 별 밀도(같은 넓이에 있는 별 수)를 같게 함
 // 기준은 휴대폰 세로 화면(400x800). 위에서 오는 별은 화면 너비에, 옆에서 오는 별은 화면 높이에 비례
 const MAP_SCALE = 2; // 맵은 화면의 가로세로 2배, 화면(카메라)이 내 구를 따라감
-const VIEW_ZOOM = 0.75; // 1보다 작을수록 화면에 맵이 더 넓게 보임 (모든 게 그만큼 작아 보임)
+const VIEW_ZOOM = 0.62; // 1보다 작을수록 화면에 맵이 더 넓게 보임 (모든 게 그만큼 작아 보임)
 const REF_W = 400, REF_H = 800;
 const crowd = (w, h, side) => (1 - side) * w / REF_W + side * h / REF_H;
 // 경과 시간(초) → 단계(1부터 끝없이)와 그 단계의 장애물 속도/생성 간격
