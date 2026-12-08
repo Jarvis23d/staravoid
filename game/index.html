@@ -103,8 +103,7 @@ function steer(o, tx, ty, dt) { // 속력은 그대로 두고 방향만 목표 �
 const nextShield = () => SHIELD_MIN + Math.random() * (SHIELD_MAX - SHIELD_MIN);
 // 화면 크기 맞춤: 넓은 화면엔 별을 더 많이 내보내서 휴대폰과 PC의 별 밀도(같은 넓이에 있는 별 수)를 같게 함
 // 기준은 휴대폰 세로 화면(400x800). 위에서 오는 별은 화면 너비에, 옆에서 오는 별은 화면 높이에 비례
-const MAP_SCALE = 2; // 맵은 화면의 가로세로 2배, 화면(카메라)이 내 구를 따라감
-const VIEW_ZOOM = 1;    // 1보다 작을수록 화면에 맵이 더 넓게 보임 (모든 게 그만큼 작아 보임)
+const MAP_SCALE = 1; // 맵 = 폰 화면, 화면은 고정이고 구가 화면 안에서 움직임
 const REF_W = 400, REF_H = 800;
 const crowd = (w, h, side) => (1 - side) * w / REF_W + side * h / REF_H;
 // 경과 시간(초) → 단계(1부터 끝없이)와 그 단계의 장애물 속도/생성 간격
@@ -191,7 +190,7 @@ const $ = id => document.getElementById(id);
 function start() {
   if (!me) { for (const id of ['over', 'rank']) $(id).classList.add('hidden'); return $('start').classList.remove('hidden'); } // 로그인해야 시작
   const mw = W * MAP_SCALE, mh = H * MAP_SCALE; // 맵 크기는 시작할 때 화면 크기로 정하고 그 판 동안 그대로
-  const gap = Math.max(W, H) / 2 / VIEW_ZOOM + 30; // 별은 맵 끝에서 이만큼 바깥(벽에 붙어도 화면 밖)에서 출발해 날아옴
+  const gap = 30; // 별은 화면 끝 바로 바깥에서 출발
   Object.assign(game, { state: 'play', elapsed: 0, spawnTimer: 0, rocks: [], pull: { x: 0, y: 0 }, items: [], itemTimer: nextShield(), mw, mh, gap,
     player: { x: mw / 2, y: mh * 0.6, r: 8.1, speed: 650, shield: 0, inv: 0 } });
   for (const id of ['start', 'over', 'rank']) $(id).classList.add('hidden');
@@ -441,11 +440,9 @@ function draw() {
   ctx.fillRect(0, 0, W, H);
   ctx.save();
   if (inMap) {
-    ctx.translate(W / 2, H / 2); ctx.scale(VIEW_ZOOM, VIEW_ZOOM); ctx.translate(-p.x, -p.y); // 카메라: 내 구가 항상 화면 가운데
     ctx.fillStyle = skyCol; ctx.fillRect(0, 0, game.mw, game.mh);
-    ctx.fillStyle = 'rgba(255,255,255,.35)'; // 맵에 박힌 작은 별: 움직일 때 화면이 흘러가는 게 보이게
+    ctx.fillStyle = 'rgba(255,255,255,.35)'; // 배경의 작은 별
     for (const s of bgStars) { ctx.beginPath(); ctx.arc(s.x * game.mw, s.y * game.mh, s.r * 0.6, 0, 6.283); ctx.fill(); }
-    ctx.strokeStyle = 'rgba(124,243,196,.5)'; ctx.lineWidth = 3; ctx.strokeRect(0, 0, game.mw, game.mh); // 맵 끝
   }
   for (const o of game.rocks) {
     const col = o.homing ? '#000' : o.split ? '#ff5c9a' : o.back || o.turned ? '#5cc8ff' : '#ffb35c'; // 따라오는 별은 검정, 갈라질 별은 분홍, 되돌아가는 별은 하늘색
