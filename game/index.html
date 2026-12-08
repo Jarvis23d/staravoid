@@ -90,7 +90,7 @@
 
 <script>
 const STAGE_SECONDS = 5; // 몇 초마다 단계가 오르는지
-const SHIELD_MIN = 6, SHIELD_MAX = 16, SHIELD_LIFE = 4, SHIELD_CAP = 2, SHIELD_COUNT = 2; // 쉴드 아이템: 6~16초 사이 무작위로 1~2개씩(맵이 넓어서) 계속 나와서 4초 동안 남음(마지막 1.5초는 깜빡임), 쉴드는 2개까지 쌓임
+const SHIELD_MIN = 12, SHIELD_MAX = 25, SHIELD_LIFE = 4, SHIELD_CAP = 2, SHIELD_COUNT = 2; // 쉴드 아이템: 12~25초 사이 무작위로 1~2개씩(맵이 넓어서) 계속 나와서 4초 동안 남음(마지막 1.5초는 깜빡임), 쉴드는 2개까지 쌓임
 const TURN_TIME = 0.5; // 되돌아가는 별이 멈췄다가 반대로 가는 데 걸리는 시간(초)
 // 따라오는 별(20단계부터): 처음 1.5초만 1초에 0.6라디안(약 35도)까지 플레이어 쪽으로 휘고, 그 뒤엔 곧게 감 → 옆으로 비키면 피할 수 있음
 const HOME_TIME = 1.5, HOME_TURN = 0.6;
