@@ -15,9 +15,9 @@ language plpgsql security definer set search_path = public as $$
 declare pid text; started timestamptz;
 begin
   -- 한 판에 기록 하나: 꺼내면서 바로 지움
-  update players p set run_start = null from (select id, run_start from players where token = p_token for update) old
-    where p.id = old.id returning old.id, old.run_start into pid, started;
-  if pid is null then raise exception 'not logged in' using errcode = '28000'; end if;
+  select id, run_start into pid, started from players where token = p_token for update;
+  if not found then raise exception 'not logged in' using errcode = '28000'; end if;
+  update players set run_start = null where id = pid;
   -- 시작 기록이 없거나, 버틴 시간이 실제로 흐른 시간(+통신 여유 3초)보다 길면 거절
   if started is null or p_t is null or p_t < 0 or p_t > extract(epoch from now() - started) + 3 then
     raise exception 'bad run' using errcode = '22023';
