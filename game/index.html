@@ -44,6 +44,7 @@
   .hint.ok { color: #7cf3c4; opacity: 1; }
   .hint.bad { color: #ff8a8a; opacity: 1; }
   .field { font-size: 20px; padding: 10px 14px; border-radius: 12px; border: 2px solid #7cf3c4; background: #0b1020; color: #e8ecff; width: 200px; text-align: center; }
+.cheat { color: #ff5c5c; font-weight: 700; }
 </style>
 </head>
 <body>
@@ -284,8 +285,11 @@ async function loadShared() {
     const n = v => Number.isInteger(v) && v >= 0;
     allTimeTop = h && typeof h.name === 'string' && n(h.gold) && n(h.silver) && n(h.bronze) ? { ...h, name: h.name.slice(0, 10) } : null;
   } catch {}
+  const c = await rpc('cheaters', {});
+  if (Array.isArray(c.data)) cheaters = new Set(c.data.filter(v => typeof v === 'string'));
 }
 let allTimeTop = null;
+let cheaters = new Set(); // 가짜 기록을 보내다 걸린 아이디, 랭킹에 "!조작"
 loadShared();
 
 async function end() {
@@ -296,7 +300,7 @@ async function end() {
   $('over').classList.remove('hidden');
   const r = await rpc('submit_score', { p_token: me?.token, p_t: t });
   if (r.error === '28000' || !me) { msg.textContent = '로그인이 풀려서 기록을 저장하지 못했어요. 다시 로그인해 주세요.'; return setMe(null); }
-  if (r.error === '22023') return msg.textContent = '기록을 확인할 수 없어 저장하지 않았어요.';
+  if (r.data === false) return msg.textContent = '기록을 확인할 수 없어 저장하지 않았어요.';
   if (r.error) return msg.textContent = '서버에 연결할 수 없어 기록을 저장하지 못했어요.';
   await loadShared();
   const place = (sharedRank || []).findIndex(e => e.name === me.id) + 1;
@@ -307,11 +311,12 @@ function showRank() {
   $('rankScope').textContent = sharedRank ? '이번 주 아이디별 최고 기록이에요. 매주 월요일 0시에 새로 시작해요.' : '랭킹 서버에 연결할 수 없어요.';
   const list = sharedRank || [];
   $('hallOfFame').classList.toggle('hidden', !allTimeTop);
-  if (allTimeTop) { $('hofName').textContent = allTimeTop.name; $('hofTime').textContent = `🥇${allTimeTop.gold}회 🥈${allTimeTop.silver}회 🥉${allTimeTop.bronze}회`; }
+  if (allTimeTop) { $('hofName').textContent = allTimeTop.name + (cheaters.has(allTimeTop.name) ? ' !조작' : ''); $('hofTime').textContent = `🥇${allTimeTop.gold}회 🥈${allTimeTop.silver}회 🥉${allTimeTop.bronze}회`; }
   $('rankList').replaceChildren(...list.map((e, i) => {
     const li = document.createElement('li'), b = document.createElement('b'), name = document.createElement('span'), t = document.createElement('em');
     if (i < 3) li.className = 'p' + (i + 1); // 1·2·3위는 금·은·동
-    b.textContent = (['🥇 ', '🥈 ', '🥉 '][i] || '') + (i + 1) + '위'; name.textContent = e.name; t.textContent = fmtTime(e.t); // textContent: 이름에 태그를 넣어도 글자로만 보임
+    b.textContent = (['🥇 ', '🥈 ', '🥉 '][i] || '') + (i + 1) + '위'; name.textContent = e.name;
+    if (cheaters.has(e.name)) { const c = document.createElement('small'); c.className = 'cheat'; c.textContent = ' !조작'; name.append(c); } t.textContent = fmtTime(e.t); // textContent: 이름에 태그를 넣어도 글자로만 보임
     li.append(b, name, t); return li;
   }));
   $('rankEmpty').classList.toggle('hidden', list.length > 0);
