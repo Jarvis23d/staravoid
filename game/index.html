@@ -195,7 +195,7 @@ function start() {
   const mw = W / VIEW_ZOOM, mh = H / VIEW_ZOOM; // 화면에 꽉 차는 맵, 크기는 시작할 때 정하고 그 판 동안 그대로
   const gap = 30; // 별은 화면 끝 바로 바깥에서 출발
   Object.assign(game, { state: 'play', elapsed: 0, spawnTimer: 0, rocks: [], pull: { x: 0, y: 0 }, items: [], itemTimer: nextShield(), mw, mh, gap,
-    player: { x: mw / 2, y: mh * 0.6, r: 8.1, speed: 550, shield: 0, inv: 0 } });
+    player: { x: mw / 2, y: mh * 0.6, r: 7.29, speed: 550, shield: 0, inv: 0 } });
   for (const id of ['start', 'over', 'rank']) $(id).classList.add('hidden');
   game.last = performance.now();
   rpc('start_run', { p_token: me.token }); // 서버가 시작 시각을 적어 둠, 끝날 때 실제 흐른 시간보다 긴 기록은 거절
