@@ -307,16 +307,17 @@ async function end() {
   msg.textContent = place ? `🏆 ${me.id}님은 지금 랭킹 ${place}위예요!` : '기록을 저장했어요.';
 }
 async function showRankFresh() { showRank(); await loadShared(); if (!$('rank').classList.contains('hidden')) showRank(); } // 바로 보여주고, 최신 랭킹 받으면 다시 그림
+const cheatMark = () => Object.assign(document.createElement('small'), { className: 'cheat', textContent: ' !조작' });
 function showRank() {
   $('rankScope').textContent = sharedRank ? '이번 주 아이디별 최고 기록이에요. 매주 월요일 0시에 새로 시작해요.' : '랭킹 서버에 연결할 수 없어요.';
   const list = sharedRank || [];
   $('hallOfFame').classList.toggle('hidden', !allTimeTop);
-  if (allTimeTop) { $('hofName').textContent = allTimeTop.name + (cheaters.has(allTimeTop.name) ? ' !조작' : ''); $('hofTime').textContent = `🥇${allTimeTop.gold}회 🥈${allTimeTop.silver}회 🥉${allTimeTop.bronze}회`; }
+  if (allTimeTop) { $('hofName').replaceChildren(allTimeTop.name, ...(cheaters.has(allTimeTop.name) ? [cheatMark()] : [])); $('hofTime').textContent = `🥇${allTimeTop.gold}회 🥈${allTimeTop.silver}회 🥉${allTimeTop.bronze}회`; }
   $('rankList').replaceChildren(...list.map((e, i) => {
     const li = document.createElement('li'), b = document.createElement('b'), name = document.createElement('span'), t = document.createElement('em');
     if (i < 3) li.className = 'p' + (i + 1); // 1·2·3위는 금·은·동
     b.textContent = (['🥇 ', '🥈 ', '🥉 '][i] || '') + (i + 1) + '위'; name.textContent = e.name;
-    if (cheaters.has(e.name)) { const c = document.createElement('small'); c.className = 'cheat'; c.textContent = ' !조작'; name.append(c); } t.textContent = fmtTime(e.t); // textContent: 이름에 태그를 넣어도 글자로만 보임
+    if (cheaters.has(e.name)) name.append(cheatMark()); t.textContent = fmtTime(e.t); // textContent: 이름에 태그를 넣어도 글자로만 보임
     li.append(b, name, t); return li;
   }));
   $('rankEmpty').classList.toggle('hidden', list.length > 0);
