@@ -93,7 +93,7 @@
 (() => { // 전체를 함수 안에 넣어 콘솔에서 쉴드·시간 같은 게임 값을 바로 못 건드리게 함
 'use strict';
 const STAGE_SECONDS = 5; // 몇 초마다 단계가 오르는지
-const SHIELD_MIN = 12, SHIELD_MAX = 25, SHIELD_LIFE = 4, SHIELD_CAP = 2; // 쉴드 아이템: 12~25초 사이 무작위로 1개씩 나와서 4초 동안 남음(마지막 1.5초는 깜빡임), 쉴드는 2개까지 쌓임
+const SHIELD_MIN = 8, SHIELD_MAX = 15, SHIELD_LIFE = 4, SHIELD_CAP = 2; // 쉴드 아이템: 8~15초 사이 무작위로 1개씩 나와서 4초 동안 남음(마지막 1.5초는 깜빡임), 쉴드는 2개까지 쌓임
 const TURN_TIME = 0.5; // 되돌아가는 별이 멈췄다가 반대로 가는 데 걸리는 시간(초)
 // 따라오는 별(20단계부터): 처음 1.5초만 1초에 0.6라디안(약 35도)까지 플레이어 쪽으로 휘고, 그 뒤엔 곧게 감 → 옆으로 비키면 피할 수 있음
 const HOME_TIME = 1.5, HOME_TURN = 0.6;
@@ -106,7 +106,7 @@ function steer(o, tx, ty, dt) { // 속력은 그대로 두고 방향만 목표 �
 const nextShield = () => SHIELD_MIN + Math.random() * (SHIELD_MAX - SHIELD_MIN);
 // 화면 크기 맞춤: 넓은 화면엔 별을 더 많이 내보내서 휴대폰과 PC의 별 밀도(같은 넓이에 있는 별 수)를 같게 함
 // 기준은 휴대폰 세로 화면(400x800). 위에서 오는 별은 화면 너비에, 옆에서 오는 별은 화면 높이에 비례
-const VIEW_ZOOM = 0.8; // 화면은 고정, 1보다 작을수록 더 멀리서 보듯 맵이 넓어지고 별·구가 작아 보임
+const VIEW_ZOOM = 0.7; // 화면은 고정, 1보다 작을수록 더 멀리서 보듯 맵이 넓어지고 별·구가 작아 보임
 const REF_W = 400, REF_H = 800;
 const crowd = (w, h, side) => (1 - side) * w / REF_W + side * h / REF_H;
 // 경과 시간(초) → 단계(1부터 끝없이)와 그 단계의 장애물 속도/생성 간격
