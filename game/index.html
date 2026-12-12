@@ -110,13 +110,13 @@ const VIEW_ZOOM = 0.6; // 화면은 고정, 1보다 작을수록 더 멀리서 �
 const REF_W = 400, REF_H = 800;
 const crowd = (w, h, side) => (1 - side) * w / REF_W + side * h / REF_H;
 // 경과 시간(초) → 단계(1부터 끝없이)와 그 단계의 장애물 속도/생성 간격
-const SPEED_BASE_MAX = 475, SPEED_TOP_STAGE = 20, STAR_MAX_SPEED = 570; // 별마다 ×0.8~1.2 → 가장 빠른 별도 570
+const SPEED_BASE_MAX = 380, SPEED_TOP_STAGE = 20, STAR_MAX_SPEED = 456; // 별마다 ×0.8~1.2 → 가장 빠른 별도 456
 const STAR_AMOUNT = 0.9; // 나오는 별 양 (1이면 원래대로, 0.9면 10% 적게)
 function difficulty(t) {
   const stage = Math.floor(t / STAGE_SECONDS) + 1;
   return {
     stage,
-    speed: 123.5 + (Math.min(stage, SPEED_TOP_STAGE) - 1) * (SPEED_BASE_MAX - 123.5) / (SPEED_TOP_STAGE - 1), // px/초, 20단계까지 고르게 올라 475에서 멈춤
+    speed: 98.8 + (Math.min(stage, SPEED_TOP_STAGE) - 1) * (SPEED_BASE_MAX - 98.8) / (SPEED_TOP_STAGE - 1), // px/초, 20단계까지 고르게 올라 380에서 멈춤
     // 6단계까지는 기존 값, 그 뒤로는 단계마다 10%씩 줄어 0에 닿지 않음
     interval: stage <= 6 ? 0.75 - (stage - 1) * 0.11 : 0.2 * 0.9 ** (stage - 6),
     sideChance: Math.min(0.6, stage >= 3 ? 0.15 * (stage - 2) : 0), // 3단계부터 옆에서도 날아옴, 위에서 떨어지는 별이 남도록 60%에서 멈춤
@@ -155,7 +155,7 @@ const isBadId = id => { const s = id.replace(/[0-9]/g, ''); return BAD_WORDS.som
   const h = { x: 0, y: 0, vx: 100, vy: 0 }; steer(h, 0, 100, 0.1); // 오른쪽으로 가다가 아래(90도) 쪽 목표를 봄
   assert(Math.abs(Math.atan2(h.vy, h.vx) - HOME_TURN * 0.1) < 1e-9 && Math.abs(Math.hypot(h.vx, h.vy) - 100) < 1e-9, '따라오는 별은 조금씩만 돌고 속력은 그대로');
   assert(crowd(400, 800, 0) === 1 && crowd(400, 800, 0.6) === 1 && crowd(1600, 800, 0) === 4 && crowd(1600, 800, 1) === 1 && crowd(200, 400, 0.5) === 0.5, '화면 크기에 맞춘 별 개수');
-  assert(difficulty(0).speed === 123.5 && difficulty(19 * S).speed === 475 && difficulty(40 * S).speed === 475, '별 속도는 20단계에 475에서 멈춤');
+  assert(difficulty(0).speed === 98.8 && difficulty(19 * S).speed === 380 && difficulty(40 * S).speed === 380, '별 속도는 20단계에 380에서 멈춤');
   for (let s = 1; s < 30; s++) {
     const a = difficulty((s - 1) * S), b = difficulty(s * S);
     assert(b.speed >= a.speed && (s >= SPEED_TOP_STAGE || b.speed > a.speed) && b.interval < a.interval && b.interval > 0, s + '→' + (s + 1) + '단계 난이도 상승');
