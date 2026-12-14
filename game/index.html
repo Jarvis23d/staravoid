@@ -45,10 +45,17 @@
   .hint.bad { color: #ff8a8a; opacity: 1; }
   .field { font-size: 20px; padding: 10px 14px; border-radius: 12px; border: 2px solid #7cf3c4; background: #0b1020; color: #e8ecff; width: 200px; text-align: center; }
 .cheat { color: #ff5c5c; font-weight: 700; }
-  #rankList li.p1 { flex-wrap: wrap; }
-  #rankList li .cmt { flex-basis: 100%; text-align: left; padding-left: calc(3.6em + 12px); font-size: 15px; color: #ffe9a8; opacity: 1; overflow-wrap: anywhere; } /* 1위 한마디 */
-  #cmtForm { display: flex; gap: 8px; } #cmtForm.hidden, #cmtMsg:empty { display: none; }
-  #cmtInput { width: min(220px, 58vw); font-size: 16px; } #cmtForm button { font-size: 16px; padding: 10px 18px; }
+  /* 이번 주 1위는 목록과 따로 금색 칸, 한마디는 말풍선으로 */
+  #topCard { width: min(340px, 90vw); box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 16px;
+    background: rgba(255, 213, 74, .14); box-shadow: inset 0 0 0 2px rgba(255, 213, 74, .75), 0 0 22px rgba(255, 213, 74, .25); }
+  #topCard.hidden, #topCmt:empty, #cmtForm.hidden, #cmtMsg:empty { display: none; }
+  #topRow { display: flex; gap: 12px; align-items: baseline; font-size: 21px; }
+  #topRow b { color: #ffd54a; white-space: nowrap; } #topRow span { flex: 1; text-align: left; color: #ffd54a; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #topRow em { font-style: normal; font-variant-numeric: tabular-nums; }
+  #topCmt { position: relative; margin: 2px 0 0; padding: 10px 14px; border-radius: 12px; background: #ffd54a; color: #0b1020; font-size: 17px; font-weight: 800; text-align: left; text-shadow: none; opacity: 1; overflow-wrap: anywhere; }
+  #topCmt::before { content: ''; position: absolute; top: -8px; left: 24px; border: 8px solid transparent; border-top: 0; border-bottom-color: #ffd54a; } /* 말풍선 꼬리 */
+  #cmtForm { display: flex; gap: 8px; } #cmtInput { flex: 1; min-width: 0; width: auto; font-size: 16px; } #cmtForm button { font-size: 16px; padding: 10px 18px; }
+  #cmtMsg { font-size: 14px; }
 </style>
 </head>
 <body>
@@ -88,9 +95,13 @@
   <div id="hallOfFame" class="hidden" title="끝난 주마다 매긴 주간 순위 횟수">👑 역대 최고 <b id="hofName"></b> <em id="hofTime"></em></div>
   <h1>랭킹</h1>
   <p id="rankScope"></p>
+  <div id="topCard" class="hidden">
+    <div id="topRow"></div>
+    <p id="topCmt"></p>
+    <form id="cmtForm" class="hidden"><input id="cmtInput" class="field" maxlength="40" placeholder="1위 한마디 (40자까지)" aria-label="1위 한마디"><button>남기기</button></form>
+    <p id="cmtMsg" role="status"></p>
+  </div>
   <ol id="rankList"></ol>
-  <form id="cmtForm" class="hidden"><input id="cmtInput" class="field" maxlength="40" placeholder="1위 한마디 (40자까지)" aria-label="1위 한마디"><button>남기기</button></form>
-  <p id="cmtMsg" role="status"></p>
   <p id="rankEmpty">이번 주 기록이 아직 없어요. 첫 번째 주인공이 되어 보세요!</p>
   <button id="rankBack" class="alt">처음으로</button>
 </div>
@@ -322,15 +333,17 @@ function showRank() {
   const list = sharedRank || [];
   $('hallOfFame').classList.toggle('hidden', !allTimeTop);
   if (allTimeTop) { $('hofName').replaceChildren(allTimeTop.name, ...(cheaters.has(allTimeTop.name) ? [cheatMark()] : [])); $('hofTime').textContent = `🥇${allTimeTop.gold}회 🥈${allTimeTop.silver}회 🥉${allTimeTop.bronze}회`; }
-  $('rankList').replaceChildren(...list.map((e, i) => {
+  const row = (e, i) => {
     const li = document.createElement('li'), b = document.createElement('b'), name = document.createElement('span'), t = document.createElement('em');
     if (i < 3) li.className = 'p' + (i + 1); // 1·2·3위는 금·은·동
     b.textContent = (['🥇 ', '🥈 ', '🥉 '][i] || '') + (i + 1) + '위'; name.textContent = e.name;
     if (cheaters.has(e.name)) name.append(cheatMark()); t.textContent = fmtTime(e.t); // textContent: 이름에 태그를 넣어도 글자로만 보임
-    li.append(b, name, t);
-    if (i === 0 && topComment?.name === e.name) li.append(Object.assign(document.createElement('p'), { className: 'cmt', textContent: '💬 ' + topComment.comment }));
-    return li;
-  }));
+    li.append(b, name, t); return li;
+  };
+  $('topCard').classList.toggle('hidden', !list.length);
+  if (list.length) $('topRow').replaceChildren(...row(list[0], 0).children); // 1위는 따로 금색 칸
+  $('topCmt').textContent = list.length && topComment?.name === list[0].name ? topComment.comment : '';
+  $('rankList').replaceChildren(...list.slice(1).map((e, i) => row(e, i + 1)));
   $('rankEmpty').classList.toggle('hidden', list.length > 0);
   const top = !!me && list[0]?.name === me.id; // 이번 주 1위만 한마디 칸이 보임 (실제로 막는 건 서버)
   $('cmtForm').classList.toggle('hidden', !top);
