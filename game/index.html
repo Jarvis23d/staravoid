@@ -17,6 +17,8 @@
   @keyframes twinkle { 50% { transform: translate(-50%, -50%) scale(1.08); opacity: .75; } }
   @media (prefers-reduced-motion: reduce) { #start h1::before { animation: none; } }
   .screen p { margin: 0; opacity: .85; line-height: 1.5; }
+  .daily { display: flex; flex-direction: column; gap: 2px; padding: 10px 22px; border-radius: 16px; background: rgba(255, 213, 74, .16); box-shadow: inset 0 0 0 2px #ffd54a, 0 0 18px rgba(255, 213, 74, .3); font-size: 20px; font-weight: 800; }
+  .daily b { color: #ffd54a; font-size: 24px; } .daily small { font-size: 14px; font-weight: 600; opacity: .9; } /* 처음 화면: 매일 0시 초기화 강조 */
   .copy { position: absolute; bottom: 14px; opacity: .5; font-size: 12px; }
   button { font-size: 20px; padding: 12px 28px; border: 0; border-radius: 999px; background: #7cf3c4; color: #0b1020; font-weight: 800; cursor: pointer; }
   .hidden { display: none; }
@@ -48,7 +50,7 @@
   .hint.bad { color: #ff8a8a; opacity: 1; }
   .field { font-size: 20px; padding: 10px 14px; border-radius: 12px; border: 2px solid #7cf3c4; background: #0b1020; color: #e8ecff; width: 200px; text-align: center; }
 .cheat { color: #ff5c5c; font-weight: 700; }
-  /* 이번 주 1위는 목록과 따로 금색 칸, 한마디는 말풍선으로 */
+  /* 오늘 1위는 목록과 따로 금색 칸, 한마디는 말풍선으로 */
   #topCard { width: min(340px, 90vw); box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 16px;
     background: rgba(255, 213, 74, .14); box-shadow: inset 0 0 0 2px rgba(255, 213, 74, .75), 0 0 22px rgba(255, 213, 74, .25); }
   #topCard.hidden, #topCmt:empty, #cmtForm.hidden, #cmtMsg:empty { display: none; }
@@ -66,6 +68,7 @@
 <div id="hud"><span id="time">0.0초</span></div>
 <div id="start" class="screen">
   <h1>스타플레이어</h1>
+  <div class="daily"><span>⏰ 매일 <b>0시</b> 랭킹 초기화</span><small>그날 1위는 👑 역대 최고에 쌓여요</small></div>
   <p>쏟아지는 별 조각을 최대한 오래 피하세요.<br>방향키 / WASD, 또는 화면 아무 데나 누르고 끌기.<br>5초마다 끝없이 더 빨라지고 많아집니다.<br>가끔 나오는 쉴드를 먹으면 별을 한 번 막아줘요.</p>
   <form id="loginForm">
     <div class="guide su">새 아이디와 비밀번호를 만들어 주세요.<br>비밀번호는 잊으면 찾을 수 없어요.</div>
@@ -95,7 +98,7 @@
   <button class="rankBtn alt">랭킹보기</button>
 </div>
 <div id="rank" class="screen hidden">
-  <div id="hallOfFame" class="hidden" title="끝난 주들에서 주간 1위를 한 횟수, 같으면 1위 때 더 오래 버틴 사람"><div>👑 역대 최고 <b id="hofName"></b></div> <em id="hofTime"></em></div>
+  <div id="hallOfFame" class="hidden" title="지난날들에서 그날 1위를 한 횟수, 같으면 1위 때 더 오래 버틴 사람"><div>👑 역대 최고 <b id="hofName"></b></div> <em id="hofTime"></em></div>
   <h1>랭킹</h1>
   <p id="rankScope"></p>
   <div id="topCard" class="hidden">
@@ -105,7 +108,7 @@
     <p id="cmtMsg" role="status"></p>
   </div>
   <ol id="rankList"></ol>
-  <p id="rankEmpty">이번 주 기록이 아직 없어요. 첫 번째 주인공이 되어 보세요!</p>
+  <p id="rankEmpty">오늘 기록이 아직 없어요. 첫 번째 주인공이 되어 보세요!</p>
   <button id="rankBack" class="alt">처음으로</button>
 </div>
 
@@ -300,13 +303,13 @@ async function loadShared() {
     const rows = await r.json();
     if (Array.isArray(rows)) sharedRank = rows.filter(validScore).map(e => ({ name: e.name.slice(0, 10), t: e.t }));
   } catch {} // 오프라인 등: 마지막으로 받은 랭킹 유지
-  try { // 역대 최고: 끝난 주들에서 주간 1위를 가장 많이 한 아이디, 1위 횟수와 1위 때 가장 긴 기록
+  try { // 역대 최고: 지난날들에서 일간 1위를 가장 많이 한 아이디, 1위 횟수와 1위 때 가장 긴 기록
     const r = await fetch(`${SB}/hall_of_fame?select=name,gold,best`, { headers: { apikey: SB_KEY }, signal: AbortSignal.timeout?.(8000) });
     const h = r.ok ? (await r.json())[0] : null;
     const n = v => Number.isInteger(v) && v >= 0;
     allTimeTop = h && typeof h.name === 'string' && n(h.gold) && validScore({ name: h.name, t: h.best }) ? { ...h, name: h.name.slice(0, 10) } : null;
   } catch {}
-  const tc = await rpc('top_comment', {}); // 이번 주 1위가 남긴 한마디 (supabase/top-comment.sql)
+  const tc = await rpc('top_comment', {}); // 오늘 1위가 남긴 한마디 (supabase/top-comment.sql)
   if (!tc.error) { const h = Array.isArray(tc.data) ? tc.data[0] : null; topComment = h && typeof h.name === 'string' && typeof h.comment === 'string' ? { name: h.name, comment: h.comment.slice(0, 40) } : null; }
   const c = await rpc('cheaters', {});
   if (Array.isArray(c.data)) cheaters = new Set(c.data.filter(v => typeof v === 'string'));
@@ -332,7 +335,7 @@ async function end() {
 async function showRankFresh() { $('cmtMsg').textContent = ''; showRank(); await loadShared(); if (!$('rank').classList.contains('hidden')) showRank(); } // 바로 보여주고, 최신 랭킹 받으면 다시 그림
 const cheatMark = () => Object.assign(document.createElement('small'), { className: 'cheat', textContent: ' !조작' });
 function showRank() {
-  $('rankScope').textContent = sharedRank ? '이번 주 아이디별 최고 기록이에요. 매주 월요일 0시에 새로 시작해요.' : '랭킹 서버에 연결할 수 없어요.';
+  $('rankScope').textContent = sharedRank ? '오늘 아이디별 최고 기록이에요. 매일 0시에 새로 시작하고, 그날 1위는 역대 최고에 쌓여요.' : '랭킹 서버에 연결할 수 없어요.';
   const list = sharedRank || [];
   $('hallOfFame').classList.toggle('hidden', !allTimeTop);
   if (allTimeTop) { $('hofName').replaceChildren(allTimeTop.name, ...(cheaters.has(allTimeTop.name) ? [cheatMark()] : [])); $('hofTime').replaceChildren(Object.assign(document.createElement('span'), { className: 'gold', textContent: `🥇 1위 ${allTimeTop.gold}회` }), Object.assign(document.createElement('span'), { className: 'best', textContent: `⏱ ${fmtTime(allTimeTop.best)}` })); }
@@ -348,7 +351,7 @@ function showRank() {
   $('topCmt').textContent = list.length && topComment?.name === list[0].name ? topComment.comment : '';
   $('rankList').replaceChildren(...list.slice(1).map((e, i) => row(e, i + 1)));
   $('rankEmpty').classList.toggle('hidden', list.length > 0);
-  const top = !!me && list[0]?.name === me.id; // 이번 주 1위만 한마디 칸이 보임 (실제로 막는 건 서버)
+  const top = !!me && list[0]?.name === me.id; // 오늘 1위만 한마디 칸이 보임 (실제로 막는 건 서버)
   $('cmtForm').classList.toggle('hidden', !top);
   if (top && document.activeElement !== $('cmtInput')) $('cmtInput').value = topComment?.name === me.id ? topComment.comment : '';
   for (const id of ['start', 'over']) $(id).classList.add('hidden');
@@ -364,7 +367,7 @@ $('cmtForm').onsubmit = async e => {
   msg.textContent = '남기는 중…';
   const r = await rpc('set_comment', { p_token: me?.token, p_comment: c });
   if (r.error === '28000') { msg.textContent = '로그인이 풀렸어요. 다시 로그인해 주세요.'; return setMe(null); }
-  msg.textContent = r.data === true ? (c ? '한마디를 남겼어요!' : '한마디를 지웠어요.') : r.data === false ? '이번 주 1위만 한마디를 남길 수 있어요.'
+  msg.textContent = r.data === true ? (c ? '한마디를 남겼어요!' : '한마디를 지웠어요.') : r.data === false ? '오늘 1위만 한마디를 남길 수 있어요.'
     : r.error === '23514' ? '비속어나 욕설은 쓸 수 없어요.' : '서버에 연결할 수 없어요. 잠시 뒤 다시 해 주세요.';
   if (r.data !== undefined) { await loadShared(); showRank(); }
 };

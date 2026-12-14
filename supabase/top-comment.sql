@@ -1,11 +1,11 @@
--- 이번 주 1위 한마디: 지금 주간 1위인 아이디만 한마디(40자까지)를 남길 수 있고, 랭킹 1위 줄 밑에 보임
+-- 오늘 1위 한마디: 지금 일간 1위인 아이디만 한마디(40자까지)를 남길 수 있고, 랭킹 1위 줄 밑에 보임
 -- 역대 최고(fame_top) 버전은 안 씀
 -- SQL Editor 에서 통째로 실행. 여러 번 실행해도 됨.
 
 alter table public.players add column if not exists comment text;
 drop function if exists public.fame_top();
 
--- 이번 주 1위 아이디 (best_scores 와 같은 순서: 기록 높은 순, 같으면 먼저 세운 사람)
+-- 오늘 1위 아이디 (best_scores 와 같은 순서: 기록 높은 순, 같으면 먼저 세운 사람)
 create or replace function public.weekly_top() returns text
 language sql stable security definer set search_path = public as $$
   select name from best_scores order by t desc, created_at asc limit 1;
@@ -32,7 +32,7 @@ language sql stable security definer set search_path = public as $$
 $$;
 
 -- 1위가 바뀌면 예전 1위의 한마디는 지움: 다시 1위가 되면 새로 써야 함 (1위가 자기 기록을 올릴 땐 그대로)
--- 매주 월요일 새 주가 시작되고 첫 기록이 들어올 때도 지난주 1위 한마디가 지워짐
+-- 매일 0시 새 날이 시작되고 첫 기록이 들어올 때도 어제 1위 한마디가 지워짐
 create or replace function public.clear_old_comment() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
