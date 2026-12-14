@@ -32,10 +32,13 @@
   #loginForm { display: flex; flex-direction: column; align-items: center; gap: 10px; }
   #loginForm.hidden { display: none; }
   #loginMsg:empty { display: none; }
-  #hallOfFame { padding: 10px 20px; border-radius: 999px; background: rgba(255, 213, 74, .14); box-shadow: inset 0 0 0 2px rgba(255, 213, 74, .6); font-size: 18px; }
+  #hallOfFame { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 20px; border-radius: 18px; background: rgba(255, 213, 74, .14); box-shadow: inset 0 0 0 2px rgba(255, 213, 74, .6); font-size: 18px; }
   #hallOfFame.hidden { display: none; }
   #hofName { color: #ffd54a; margin: 0 4px; }
-  #hofTime { white-space: nowrap; font-style: normal; font-variant-numeric: tabular-nums; opacity: .85; }
+  #hofTime { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; font-style: normal; }
+  #hofTime span { white-space: nowrap; padding: 4px 12px; border-radius: 999px; font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; text-shadow: none; }
+  #hofTime .gold { background: #ffd54a; color: #0b1020; } /* 1위 횟수 */
+  #hofTime .best { color: #fff; box-shadow: inset 0 0 0 2px #ffd54a; } /* 1위 때 가장 긴 기록 */
   #loginMsg.err { color: #ff8a8a; font-weight: 700; }
   .row { display: flex; gap: 10px; justify-content: center; }
   #loginForm:not(.signup) .su, #loginForm.signup .li { display: none; } /* 로그인일 땐 가입 안내 숨김, 가입일 땐 로그인 버튼 숨김 */
@@ -92,7 +95,7 @@
   <button class="rankBtn alt">랭킹보기</button>
 </div>
 <div id="rank" class="screen hidden">
-  <div id="hallOfFame" class="hidden" title="끝난 주들에서 주간 1위를 한 횟수, 같으면 1위 때 더 오래 버틴 사람">👑 역대 최고 <b id="hofName"></b> <em id="hofTime"></em></div>
+  <div id="hallOfFame" class="hidden" title="끝난 주들에서 주간 1위를 한 횟수, 같으면 1위 때 더 오래 버틴 사람"><div>👑 역대 최고 <b id="hofName"></b></div> <em id="hofTime"></em></div>
   <h1>랭킹</h1>
   <p id="rankScope"></p>
   <div id="topCard" class="hidden">
@@ -332,7 +335,7 @@ function showRank() {
   $('rankScope').textContent = sharedRank ? '이번 주 아이디별 최고 기록이에요. 매주 월요일 0시에 새로 시작해요.' : '랭킹 서버에 연결할 수 없어요.';
   const list = sharedRank || [];
   $('hallOfFame').classList.toggle('hidden', !allTimeTop);
-  if (allTimeTop) { $('hofName').replaceChildren(allTimeTop.name, ...(cheaters.has(allTimeTop.name) ? [cheatMark()] : [])); $('hofTime').textContent = `🥇${allTimeTop.gold}회 · ${fmtTime(allTimeTop.best)}`; }
+  if (allTimeTop) { $('hofName').replaceChildren(allTimeTop.name, ...(cheaters.has(allTimeTop.name) ? [cheatMark()] : [])); $('hofTime').replaceChildren(Object.assign(document.createElement('span'), { className: 'gold', textContent: `🥇 1위 ${allTimeTop.gold}회` }), Object.assign(document.createElement('span'), { className: 'best', textContent: `⏱ ${fmtTime(allTimeTop.best)}` })); }
   const row = (e, i) => {
     const li = document.createElement('li'), b = document.createElement('b'), name = document.createElement('span'), t = document.createElement('em');
     if (i < 3) li.className = 'p' + (i + 1); // 1·2·3위는 금·은·동
