@@ -45,6 +45,10 @@
   .hint.bad { color: #ff8a8a; opacity: 1; }
   .field { font-size: 20px; padding: 10px 14px; border-radius: 12px; border: 2px solid #7cf3c4; background: #0b1020; color: #e8ecff; width: 200px; text-align: center; }
 .cheat { color: #ff5c5c; font-weight: 700; }
+  #rankList li.p1 { flex-wrap: wrap; }
+  #rankList li .cmt { flex-basis: 100%; text-align: left; padding-left: calc(3.6em + 12px); font-size: 15px; color: #ffe9a8; opacity: 1; overflow-wrap: anywhere; } /* 1위 한마디 */
+  #cmtForm { display: flex; gap: 8px; } #cmtForm.hidden, #cmtMsg:empty { display: none; }
+  #cmtInput { width: min(220px, 58vw); font-size: 16px; } #cmtForm button { font-size: 16px; padding: 10px 18px; }
 </style>
 </head>
 <body>
@@ -85,6 +89,8 @@
   <h1>랭킹</h1>
   <p id="rankScope"></p>
   <ol id="rankList"></ol>
+  <form id="cmtForm" class="hidden"><input id="cmtInput" class="field" maxlength="40" placeholder="1위 한마디 (40자까지)" aria-label="1위 한마디"><button>남기기</button></form>
+  <p id="cmtMsg" role="status"></p>
   <p id="rankEmpty">이번 주 기록이 아직 없어요. 첫 번째 주인공이 되어 보세요!</p>
   <button id="rankBack" class="alt">처음으로</button>
 </div>
@@ -286,10 +292,12 @@ async function loadShared() {
     const n = v => Number.isInteger(v) && v >= 0;
     allTimeTop = h && typeof h.name === 'string' && n(h.gold) && n(h.silver) && n(h.bronze) ? { ...h, name: h.name.slice(0, 10) } : null;
   } catch {}
+  const tc = await rpc('top_comment', {}); // 이번 주 1위가 남긴 한마디 (supabase/top-comment.sql)
+  if (!tc.error) { const h = Array.isArray(tc.data) ? tc.data[0] : null; topComment = h && typeof h.name === 'string' && typeof h.comment === 'string' ? { name: h.name, comment: h.comment.slice(0, 40) } : null; }
   const c = await rpc('cheaters', {});
   if (Array.isArray(c.data)) cheaters = new Set(c.data.filter(v => typeof v === 'string'));
 }
-let allTimeTop = null;
+let allTimeTop = null, topComment = null;
 let cheaters = new Set(); // 가짜 기록을 보내다 걸린 아이디, 랭킹에 "!조작"
 loadShared();
 
@@ -307,7 +315,7 @@ async function end() {
   const place = (sharedRank || []).findIndex(e => e.name === me.id) + 1;
   msg.textContent = place ? `🏆 ${me.id}님은 지금 랭킹 ${place}위예요!` : '기록을 저장했어요.';
 }
-async function showRankFresh() { showRank(); await loadShared(); if (!$('rank').classList.contains('hidden')) showRank(); } // 바로 보여주고, 최신 랭킹 받으면 다시 그림
+async function showRankFresh() { $('cmtMsg').textContent = ''; showRank(); await loadShared(); if (!$('rank').classList.contains('hidden')) showRank(); } // 바로 보여주고, 최신 랭킹 받으면 다시 그림
 const cheatMark = () => Object.assign(document.createElement('small'), { className: 'cheat', textContent: ' !조작' });
 function showRank() {
   $('rankScope').textContent = sharedRank ? '이번 주 아이디별 최고 기록이에요. 매주 월요일 0시에 새로 시작해요.' : '랭킹 서버에 연결할 수 없어요.';
@@ -319,15 +327,31 @@ function showRank() {
     if (i < 3) li.className = 'p' + (i + 1); // 1·2·3위는 금·은·동
     b.textContent = (['🥇 ', '🥈 ', '🥉 '][i] || '') + (i + 1) + '위'; name.textContent = e.name;
     if (cheaters.has(e.name)) name.append(cheatMark()); t.textContent = fmtTime(e.t); // textContent: 이름에 태그를 넣어도 글자로만 보임
-    li.append(b, name, t); return li;
+    li.append(b, name, t);
+    if (i === 0 && topComment?.name === e.name) li.append(Object.assign(document.createElement('p'), { className: 'cmt', textContent: '💬 ' + topComment.comment }));
+    return li;
   }));
   $('rankEmpty').classList.toggle('hidden', list.length > 0);
+  const top = !!me && list[0]?.name === me.id; // 이번 주 1위만 한마디 칸이 보임 (실제로 막는 건 서버)
+  $('cmtForm').classList.toggle('hidden', !top);
+  if (top && document.activeElement !== $('cmtInput')) $('cmtInput').value = topComment?.name === me.id ? topComment.comment : '';
   for (const id of ['start', 'over']) $(id).classList.add('hidden');
   $('rank').classList.remove('hidden');
 }
 $('startBtn').onclick = start;
 document.querySelectorAll('.restart').forEach(b => b.onclick = start);
 document.querySelectorAll('.rankBtn').forEach(b => b.onclick = showRankFresh);
+$('cmtForm').onsubmit = async e => {
+  e.preventDefault();
+  const c = $('cmtInput').value.trim(), msg = $('cmtMsg');
+  if (isBadId(c.toLowerCase())) return msg.textContent = '비속어나 욕설은 쓸 수 없어요.';
+  msg.textContent = '남기는 중…';
+  const r = await rpc('set_comment', { p_token: me?.token, p_comment: c });
+  if (r.error === '28000') { msg.textContent = '로그인이 풀렸어요. 다시 로그인해 주세요.'; return setMe(null); }
+  msg.textContent = r.data === true ? (c ? '한마디를 남겼어요!' : '한마디를 지웠어요.') : r.data === false ? '이번 주 1위만 한마디를 남길 수 있어요.'
+    : r.error === '23514' ? '비속어나 욕설은 쓸 수 없어요.' : '서버에 연결할 수 없어요. 잠시 뒤 다시 해 주세요.';
+  if (r.data !== undefined) { await loadShared(); showRank(); }
+};
 $('rankBack').onclick = () => { $('rank').classList.add('hidden'); $('start').classList.remove('hidden'); };
 
 function spawn(d) {
