@@ -19,6 +19,7 @@
   .screen p { margin: 0; opacity: .85; line-height: 1.5; }
   .daily { display: flex; flex-direction: column; gap: 2px; padding: 10px 22px; border-radius: 16px; background: rgba(255, 213, 74, .16); box-shadow: inset 0 0 0 2px #ffd54a, 0 0 18px rgba(255, 213, 74, .3); font-size: 20px; font-weight: 800; }
   .daily b { color: #ffd54a; font-size: 24px; } .daily small { font-size: 14px; font-weight: 600; opacity: .9; } /* 처음 화면: 매일 0시 초기화 강조 */
+  #rankScope .reset { color: #ffd54a; } /* 랭킹 화면: 매일 0시 초기화 강조 */
   .copy { position: absolute; bottom: 14px; opacity: .5; font-size: 12px; }
   button { font-size: 20px; padding: 12px 28px; border: 0; border-radius: 999px; background: #7cf3c4; color: #0b1020; font-weight: 800; cursor: pointer; }
   .hidden { display: none; }
@@ -335,7 +336,7 @@ async function end() {
 async function showRankFresh() { $('cmtMsg').textContent = ''; showRank(); await loadShared(); if (!$('rank').classList.contains('hidden')) showRank(); } // 바로 보여주고, 최신 랭킹 받으면 다시 그림
 const cheatMark = () => Object.assign(document.createElement('small'), { className: 'cheat', textContent: ' !조작' });
 function showRank() {
-  $('rankScope').textContent = sharedRank ? '오늘 아이디별 최고 기록이에요. 매일 0시에 새로 시작하고, 그날 1위는 역대 최고에 쌓여요.' : '랭킹 서버에 연결할 수 없어요.';
+  $('rankScope').replaceChildren(...(sharedRank ? ['오늘 아이디별 최고 기록이에요. ', Object.assign(document.createElement('b'), { className: 'reset', textContent: '매일 0시에 새로 시작하고,' }), ' 그날 1위는 역대 최고에 쌓여요.'] : ['랭킹 서버에 연결할 수 없어요.']));
   const list = sharedRank || [];
   $('hallOfFame').classList.toggle('hidden', !allTimeTop);
   if (allTimeTop) { $('hofName').replaceChildren(allTimeTop.name, ...(cheaters.has(allTimeTop.name) ? [cheatMark()] : [])); $('hofTime').replaceChildren(Object.assign(document.createElement('span'), { className: 'gold', textContent: `🥇 1위 ${allTimeTop.gold}회` }), Object.assign(document.createElement('span'), { className: 'best', textContent: `⏱ ${fmtTime(allTimeTop.best)}` })); }
