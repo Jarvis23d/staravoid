@@ -35,3 +35,12 @@ create view public.hall_of_fame with (security_invoker = true) as
   order by gold desc, best desc, player
   limit 1;
 grant select on public.hall_of_fame to anon;
+
+-- 최고 기록: 날짜 상관없이(오늘 포함) 가장 오래 버틴 기록 하나 (같으면 먼저 세운 것)
+create or replace view public.best_record with (security_invoker = true) as
+  select player as name, t
+  from scores
+  where player is not null
+  order by t desc, created_at asc
+  limit 1;
+grant select on public.best_record to anon;

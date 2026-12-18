@@ -38,13 +38,13 @@
   #loginForm { display: flex; flex-direction: column; align-items: center; gap: 10px; }
   #loginForm.hidden { display: none; }
   #loginMsg:empty { display: none; }
-  #hallOfFame { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 20px; border-radius: 18px; background: rgba(255, 213, 74, .14); box-shadow: inset 0 0 0 2px rgba(255, 213, 74, .6); font-size: 18px; }
-  #hallOfFame.hidden { display: none; }
-  #hofName { color: #ffd54a; margin: 0 4px; }
-  #hofTime { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; font-style: normal; }
-  #hofTime span { white-space: nowrap; padding: 4px 12px; border-radius: 999px; font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; text-shadow: none; }
-  #hofTime .gold { background: #ffd54a; color: #0b1020; } /* 1위 횟수 */
-  #hofTime .best { color: #fff; box-shadow: inset 0 0 0 2px #ffd54a; } /* 1위 때 가장 긴 기록 */
+  #hallOfFame { display: flex; gap: 10px; justify-content: center; width: min(100%, 420px); }
+  #hallOfFame .hof { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 8px; border-radius: 18px; background: rgba(255, 213, 74, .14); box-shadow: inset 0 0 0 2px rgba(255, 213, 74, .6); font-size: 15px; }
+  #hallOfFame .hidden { display: none; }
+  #hallOfFame b { color: #ffd54a; font-size: 18px; max-width: 100%; overflow-wrap: anywhere; }
+  #hallOfFame em { white-space: nowrap; padding: 4px 12px; border-radius: 999px; font-size: 20px; font-style: normal; font-weight: 800; font-variant-numeric: tabular-nums; text-shadow: none; }
+  #hofGold { background: #ffd54a; color: #0b1020; } /* 1위 횟수 */
+  #hofBest { color: #fff; box-shadow: inset 0 0 0 2px #ffd54a; } /* 역대 가장 긴 기록 */
   #loginMsg.err { color: #ff8a8a; font-weight: 700; }
   .row { display: flex; gap: 10px; justify-content: center; }
   #loginForm:not(.signup) .su, #loginForm.signup .li { display: none; } /* 로그인일 땐 가입 안내 숨김, 가입일 땐 로그인 버튼 숨김 */
@@ -72,7 +72,7 @@
 <div id="hud"><span id="time">0.0초</span></div>
 <div id="start" class="screen">
   <h1>스타플레이어</h1>
-  <div class="daily"><span>⏰ 매일 <b>0시</b> 랭킹 초기화</span><small>그날 1위는 👑 역대 최고에 쌓여요</small></div>
+  <div class="daily"><span>⏰ 매일 <b>0시</b> 랭킹 초기화</span><small>그날 1위는 👑 최다 1위에 쌓여요</small></div>
   <p>쏟아지는 별 조각을 최대한 오래 피하세요.<br>방향키 / WASD, 또는 화면 아무 데나 누르고 끌기.<br>5초마다 끝없이 더 빨라지고 많아집니다.<br>가끔 나오는 쉴드를 먹으면 별을 한 번 막아줘요.</p>
   <form id="loginForm">
     <div class="guide su">새 아이디와 비밀번호를 만들어 주세요.<br>비밀번호는 잊으면 찾을 수 없어요.</div>
@@ -102,7 +102,10 @@
   <button class="rankBtn alt">랭킹보기</button>
 </div>
 <div id="rank" class="screen hidden">
-  <div id="hallOfFame" class="hidden" title="지난날들에서 그날 1위를 한 횟수, 같으면 1위 때 더 오래 버틴 사람"><div>👑 역대 최고 <b id="hofName"></b></div> <em id="hofTime"></em></div>
+  <div id="hallOfFame">
+    <div id="hofTop" class="hof hidden" title="지난날들에서 그날 1위를 한 횟수, 같으면 1위 때 더 오래 버틴 사람"><div>👑 최다 1위</div><b id="hofName"></b><em id="hofGold"></em></div>
+    <div id="hofRec" class="hof hidden" title="지금까지 가장 오래 버틴 기록"><div>⏱ 최고 기록</div><b id="hofRecName"></b><em id="hofBest"></em></div>
+  </div>
   <h1>랭킹</h1>
   <p id="rankScope"></p>
   <div id="topCard" class="hidden">
@@ -313,12 +316,17 @@ async function loadShared() {
     const n = v => Number.isInteger(v) && v >= 0;
     allTimeTop = h && typeof h.name === 'string' && n(h.gold) && validScore({ name: h.name, t: h.best }) ? { ...h, name: h.name.slice(0, 10) } : null;
   } catch {}
+  try { // 최고 기록: 지금까지 가장 오래 버틴 기록 하나 (오늘 포함)
+    const r = await fetch(`${SB}/best_record?select=name,t`, { headers: { apikey: SB_KEY }, signal: AbortSignal.timeout?.(8000) });
+    const h = r.ok ? (await r.json())[0] : null;
+    bestRecord = validScore(h) ? { name: h.name.slice(0, 10), t: h.t } : null;
+  } catch {}
   const tc = await rpc('top_comment', {}); // 오늘 1위가 남긴 한마디 (supabase/top-comment.sql)
   if (!tc.error) { const h = Array.isArray(tc.data) ? tc.data[0] : null; topComment = h && typeof h.name === 'string' && typeof h.comment === 'string' ? { name: h.name, comment: h.comment.slice(0, 40) } : null; }
   const c = await rpc('cheaters', {});
   if (Array.isArray(c.data)) cheaters = new Set(c.data.filter(v => typeof v === 'string'));
 }
-let allTimeTop = null, topComment = null;
+let allTimeTop = null, bestRecord = null, topComment = null;
 let cheaters = new Set(); // 가짜 기록을 보내다 걸린 아이디, 랭킹에 "!조작"
 loadShared();
 
@@ -339,10 +347,13 @@ async function end() {
 async function showRankFresh() { $('cmtMsg').textContent = ''; showRank(); await loadShared(); if (!$('rank').classList.contains('hidden')) showRank(); } // 바로 보여주고, 최신 랭킹 받으면 다시 그림
 const cheatMark = () => Object.assign(document.createElement('small'), { className: 'cheat', textContent: ' !조작' });
 function showRank() {
-  $('rankScope').replaceChildren(...(sharedRank ? ['오늘 아이디별 최고 기록이에요. ', Object.assign(document.createElement('b'), { className: 'reset', textContent: '매일 0시에 새로 시작하고,' }), ' 그날 1위는 역대 최고에 쌓여요.'] : ['랭킹 서버에 연결할 수 없어요.']));
+  $('rankScope').replaceChildren(...(sharedRank ? ['오늘 아이디별 최고 기록이에요. ', Object.assign(document.createElement('b'), { className: 'reset', textContent: '매일 0시에 새로 시작하고,' }), ' 그날 1위는 최다 1위에 쌓여요.'] : ['랭킹 서버에 연결할 수 없어요.']));
   const list = sharedRank || [];
-  $('hallOfFame').classList.toggle('hidden', !allTimeTop);
-  if (allTimeTop) { $('hofName').replaceChildren(allTimeTop.name, ...(cheaters.has(allTimeTop.name) ? [cheatMark()] : [])); $('hofTime').replaceChildren(Object.assign(document.createElement('span'), { className: 'gold', textContent: `🥇 1위 ${allTimeTop.gold}회` }), Object.assign(document.createElement('span'), { className: 'best', textContent: `⏱ ${fmtTime(allTimeTop.best)}` })); }
+  const nameOf = e => [e.name, ...(cheaters.has(e.name) ? [cheatMark()] : [])];
+  $('hofTop').classList.toggle('hidden', !allTimeTop);
+  if (allTimeTop) { $('hofName').replaceChildren(...nameOf(allTimeTop)); $('hofGold').textContent = `🥇 ${allTimeTop.gold}회`; }
+  $('hofRec').classList.toggle('hidden', !bestRecord);
+  if (bestRecord) { $('hofRecName').replaceChildren(...nameOf(bestRecord)); $('hofBest').textContent = fmtTime(bestRecord.t); }
   const row = (e, i) => {
     const li = document.createElement('li'), b = document.createElement('b'), name = document.createElement('span'), t = document.createElement('em');
     if (i < 3) li.className = 'p' + (i + 1); // 1·2·3위는 금·은·동
