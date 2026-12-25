@@ -20,6 +20,9 @@
   .daily { display: flex; flex-direction: column; gap: 2px; padding: 10px 22px; border-radius: 16px; background: rgba(255, 213, 74, .16); box-shadow: inset 0 0 0 2px #ffd54a, 0 0 18px rgba(255, 213, 74, .3); font-size: 20px; font-weight: 800; }
   .daily b { color: #ffd54a; font-size: 24px; } .daily small { font-size: 14px; font-weight: 600; opacity: .9; } /* 처음 화면: 매일 0시 초기화 강조 */
   /* 랭킹은 늘 맨 위부터 놓고, 길면 아래로 스크롤 */
+  .paused #start > :not(h1, #pausedNote, .copy) { display: none !important; } /* 쉬는 중: 안내만 */
+  #pausedNote { display: none; max-width: 340px; padding: 16px 20px; border-radius: 18px; background: rgba(255, 213, 74, .14); box-shadow: inset 0 0 0 2px rgba(255, 213, 74, .6); font-size: 18px; line-height: 1.6; word-break: keep-all; }
+  .paused #pausedNote { display: block; }
   #start { justify-content: flex-start; overflow-y: auto; touch-action: pan-y; padding-top: 44px; padding-bottom: 44px; } /* 처음 화면도 맨 위부터 */
   #rank { justify-content: flex-start; overflow-y: auto; touch-action: pan-y; gap: 10px; padding-top: 44px; } #rank #rankList li { padding: 6px 4px; }
   #rankScope .reset { color: #ffd54a; } /* 랭킹 화면: 매일 0시 초기화 강조 */
@@ -72,6 +75,7 @@
 <div id="hud"><span id="time">0.0초</span></div>
 <div id="start" class="screen">
   <h1>스타플레이어</h1>
+  <div id="pausedNote"><b>🌙 스타플레이어는 지금 쉬고 있어요.</b><br>그동안 함께해 주셔서 고마워요!</div>
   <div class="daily"><span>⏰ 매일 <b>0시</b> 랭킹 초기화</span><small>그날 1위는 👑 최다 1위에 쌓여요</small></div>
   <p>쏟아지는 별 조각을 최대한 오래 피하세요.<br>방향키 / WASD, 또는 화면 아무 데나 누르고 끌기.<br>5초마다 끝없이 더 빨라지고 많아집니다.<br>가끔 나오는 쉴드를 먹으면 별을 한 번 막아줘요.</p>
   <form id="loginForm">
@@ -222,6 +226,7 @@ const game = { state: 'ready', elapsed: 0, spawnTimer: 0, player: null, rocks: [
 const $ = id => document.getElementById(id);
 
 function start() {
+  if (PAUSED) return;
   if (!me) { for (const id of ['over', 'rank']) $(id).classList.add('hidden'); return $('start').classList.remove('hidden'); } // 로그인해야 시작
   const mw = W / VIEW_ZOOM, mh = H / VIEW_ZOOM; // 화면에 꽉 차는 맵, 크기는 시작할 때 정하고 그 판 동안 그대로
   const gap = 30; // 별은 화면 끝 바로 바깥에서 출발
@@ -234,6 +239,8 @@ function start() {
 
 // 서버: Supabase. 아래 키는 공개용(publishable)이라 코드에 있어도 됨
 // 가입·로그인·기록 저장은 supabase/accounts.sql 의 함수로만 하고, 비밀번호는 서버에서 bcrypt로 확인
+const PAUSED = true; // 서버를 멈춘 동안: 안내만 보이고 로그인·시작 막음. 다시 열 땐 false
+document.body.classList.toggle('paused', PAUSED);
 const SB = 'https://yzlxbesaailfzcffjsqk.supabase.co/rest/v1', SB_KEY = 'sb_publishable_DcpO7zzC8Q8MR0okdRRZiQ_7SY4t1ln';
 async function rpc(fn, body) { // 성공하면 결과, 실패하면 { error: 오류코드 } (연결 실패는 'net')
   try {
@@ -328,7 +335,7 @@ async function loadShared() {
 }
 let allTimeTop = null, bestRecord = null, topComment = null;
 let cheaters = new Set(); // 가짜 기록을 보내다 걸린 아이디, 랭킹에 "!조작"
-loadShared();
+if (!PAUSED) loadShared();
 
 async function end() {
   game.state = 'over';
